@@ -1,0 +1,213 @@
+# CLAUDE.md — Enterprise Agentic RAG Platform ("Agent OS")
+
+## 1. Project Mission & Core Philosophy
+Build a **configuration-driven, multi-tenant Agentic RAG platform** on AWS that allows launching repeatable enterprise workflows (starting with **Accounts Payable & Procurement Reconciliation**, followed by **Customer/Field Support**, **IT/Ops Debugging**, and **Voice Agents**) **without modifying the core engine**.
+
+All infrastructure MUST be provisioned using **Terraform (compatible with Terraform Enterprise / HCP Terraform workspaces)** so the entire platform can be deployed cleanly into either our hosted SaaS AWS account or directly inside a customer's AWS account (**BYOC — Bring Your Own Cloud**).
+
+### Non-Negotiable Architectural Principles
+1. **Zero Hardcoded Use Cases in Core:** Business logic, system prompts, RAG namespaces, approval thresholds, and allowed tools MUST be loaded dynamically from declarative YAML manifests (`packs/<use_case_id>/manifest.yaml`).
+2. **MCP-First Tooling:** All external integrations (ERPs like Zoho/Tally/SAP, CRMs, Ticketing, CloudWatch, Telephony) MUST be exposed as standalone **Model Context Protocol (MCP)** servers behind **Amazon Bedrock AgentCore Gateway**. Never embed direct third-party REST/SQL calls inside the core agent runtime.
+3. **Strict Tenant & Domain Isolation:** Every vector query in Aurora PostgreSQL (`pgvector`) and every memory/session lookup in AgentCore MUST enforce mandatory metadata filters (`tenant_id` + `domain`).
+4. **Human-in-the-Loop (HITL) by Default:** High-risk write actions (posting bills, issuing refunds, restarting services, sending external vendor disputes) MUST pause execution, emit a standardized approval payload, and wait for an explicit human approval callback before executing.
+5. **Terraform Enterprise (TFE) BYOC Portability:** Every AWS resource must be defined as composable Terraform modules driven by per-customer `.tfvars` / TFE Workspace variables, supporting both greenfield VPC creation and attachment to a customer's existing private VPC.
+
+---
+
+## 2. Target Tech Stack (AWS-Native + Open Protocols)
+- **Infrastructure as Code:** **Terraform >= 1.8** structured for **Terraform Enterprise (TFE) / HCP Terraform** (workspace-per-customer, remote state, variable sets, OIDC dynamic AWS credentials).
+- **Language & Runtime:** Python 3.12+ (`uv` for dependency management, `pydantic` v2 for strict schemas, `structlog` for JSON logging).
+- **Agent Orchestration & Runtime:** **Amazon Bedrock AgentCore** (AgentCore Runtime, AgentCore Memory for short/long-term state, AgentCore Gateway for MCP tool routing, AgentCore Identity).
+- **Foundation Models:** Amazon Bedrock (`anthropic.claude-sonnet-4-6` for primary reasoning/planning; `amazon.nova-lite-v1:0` or `claude-haiku` for fast extraction/classification; `amazon.titan-embed-text-v2:0` for embeddings).
+- **RAG & Vector Store:** **Amazon Bedrock Knowledge Bases** backed by **Amazon Aurora PostgreSQL Serverless v2 with `pgvector`** extension.
+- **Document Ingestion & Parsing:** Amazon S3 (raw documents) + Amazon Textract / Bedrock Multimodal parsing + Lambda/Step Functions ingestion pipeline.
+- **Channel & Voice Layer:**
+  - *Async/Text Channels:* Amazon SES (Email), Slack/Teams Webhooks, WhatsApp Business API.
+  - *Real-Time Voice Channel:* **Pipecat** or **LiveKit** (containerized on ECS Fargate) bridging SIP/Telephony (Exotel/Twilio) WebSockets to Bedrock AgentCore + STT/TTS (Deepgram/Sarvam AI/ElevenLabs).
+- **State, Config & HITL Queue:** Amazon DynamoDB (use case manifests, approval state machine, audit logs) + Amazon SQS / EventBridge.
+
+---
+
+## 3. Repository Structure
+Follow this exact monorepo layout when generating files:
+
+```text
+agent-os/
+├── CLAUDE.md                        # This context file
+├── pyproject.toml                   # Workspace dependencies (boto3, mcp, pydantic, fastapi, etc.)
+├── infra/                           # TERRAFORM / TFE INFRASTRUCTURE (BYOC & SaaS ready)
+│   ├── versions.tf                  # Terraform >= 1.8, AWS provider ~> 5.x, PostgreSQL provider
+│   ├── main.tf                      # Root composition wiring modules based on client variables
+│   ├── variables.tf                 # Client inputs (vpc_mode, enabled_packs, enabled_mcps, region)
+│   ├── outputs.tf                   # KB IDs, AgentCore ARNs, API Gateway/Webhook URLs, Secrets ARNs
+│   ├── environments/                # Per-client TFE Workspace variable files
+│   │   ├── sandbox.tfvars
+│   │   └── client_byoc_template.tfvars
+│   └── modules/
+│       ├── network/                 # Creates new VPC OR attaches to existing customer VPC + PrivateLink endpoints
+│       ├── database/                # Aurora Postgres Serverless v2 + pgvector extension bootstrap + DynamoDB tables
+│       ├── bedrock_kb/              # Bedrock Knowledge Base + S3 data sources + KMS + IAM roles
+│       ├── agentcore/               # Bedrock AgentCore Runtime, Memory, Gateway, Guardrails
+│       ├── mcp_runtime/             # Deploys enabled MCP servers (Lambda functions or ECS services)
+│       ├── voice_bridge/            # Optional ECS Fargate cluster for Pipecat/LiveKit voice worker
+│       └── byoc_iam/                # Least-privilege TFE OIDC / cross-account deploy role (no data-plane read access)
+├── core/                            # FIXED ENGINE (Never add use-case-specific logic here)
+│   ├── engine/
+│   │   ├── orchestrator.py          # Loads YAML manifest, binds Bedrock KB + MCP tools, runs loop
+│   │   ├── manifest_loader.py       # Pydantic validator for pack manifests
+│   │   ├── rag_client.py            # Bedrock KB retrieve/retrieve_and_generate with metadata filters
+│   │   ├── mcp_registry.py          # Connects to AgentCore Gateway to discover & invoke MCP tools
+│   │   ├── hitl_manager.py          # Pauses execution, persists state in DynamoDB, dispatches cards
+│   │   └── audit_logger.py          # Immutable trace logging (inputs, citations, tool calls, approvals)
+│   ├── channels/
+│   │   ├── email_adapter.py         # Normalizes SES inbound emails + S3 PDF attachments
+│   │   ├── slack_teams_adapter.py   # Renders universal HITL Approval Cards & handles button callbacks
+│   │   └── voice_adapter.py         # WebSocket/session bridge for Pipecat/LiveKit voice agents
+│   └── schemas/
+│       ├── event.py                 # UniversalInboundEvent schema
+│       ├── manifest.py              # UseCaseManifest schema
+│       └── approval.py              # UniversalApprovalCard schema
+├── mcp_servers/                     # PLUG-AND-PLAY MCP TOOL SERVERS (Hosted as Lambda or ECS)
+│   ├── common/
+│   │   └── base_mcp.py              # Shared MCP server boilerplate, auth, and error handling
+│   ├── erp_zoho/                    # AP Tools: get_po, get_grn, get_vendor, create_draft_bill
+│   ├── erp_tally/                   # AP Tools: Tally XML/HTTP private-subnet bridge
+│   ├── email_comms/                 # Tools: draft_vendor_dispute_email, send_approved_email
+│   ├── ticketing_support/           # Support Tools: get_order, check_warranty, create_ticket
+│   ├── ops_debugging/               # Debug Tools: query_cloudwatch_logs, get_metrics, fetch_git_diff
+│   └── voice_outbound/              # Voice Tools: trigger_outbound_call, log_call_outcome
+├── packs/                           # DECLARATIVE USE CASE CONFIGURATIONS ("Skill Packs")
+│   ├── ap_reconciliation/           # PHASE 1: Primary Launch Pack
+│   │   ├── manifest.yaml
+│   │   ├── prompts/
+│   │   │   ├── system.md
+│   │   │   └── extraction.md
+│   │   └── sample_docs/             # Sample vendor rate cards, SOPs, approval matrix
+│   ├── customer_support/            # PHASE 2: Extension Pack 1
+│   │   ├── manifest.yaml
+│   │   └── prompts/
+│   │       └── system.md
+│   └── ops_debugging/               # PHASE 3: Extension Pack 2
+│       ├── manifest.yaml
+│       └── prompts/
+│           └── system.md
+└── tests/
+    ├── unit/
+    └── integration/
+```
+
+---
+
+## 4. Terraform Enterprise (TFE) & Customer BYOC Rules
+When generating code in `infra/`, enforce these exact patterns so any customer account can be provisioned via a dedicated TFE workspace:
+
+1. **Workspace-per-Customer Isolation:**
+   - Do not hardcode `backend "s3"` blocks inside `versions.tf`; keep the backend block clean (`terraform {}`) so **Terraform Enterprise (TFE)** automatically injects remote state management per workspace.
+   - Authenticate to the customer's AWS account using **TFE Dynamic Provider Credentials (AWS IAM OIDC)** (`role_arn` passed via TFE workspace environment variable `TFC_AWS_RUN_ROLE_ARN`).
+2. **Existing VPC vs. Greenfield VPC (`modules/network`):**
+   - Support `var.create_vpc` (`bool`).
+   - When `create_vpc = false`, accept `var.existing_vpc_id` and `var.existing_private_subnet_ids` so the agent, Aurora `pgvector`, and MCP servers deploy directly inside the customer's existing private network (enabling private connectivity to internal Tally/SAP servers without internet exposure).
+   - Always provision VPC Interface Endpoints for `bedrock-runtime`, `bedrock-agent-runtime`, `secretsmanager`, and `sts`, plus a Gateway Endpoint for `s3`.
+3. **Customer-Owned Secrets & KMS:**
+   - Terraform creates empty **AWS Secrets Manager** placeholders (e.g., `/${var.client_name}/erp/credentials`, `/${var.client_name}/hitl/slack_webhook`) encrypted with a customer-managed KMS key. The customer's IT admin populates the secret values directly inside their AWS console—our deployment pipeline never reads or stores client credentials.
+4. **Modular Feature Flags:**
+   - `var.enabled_mcp_servers` (e.g., `["erp_zoho", "email_comms"]`) dynamically provisions only the Lambda/ECS MCP servers that client purchased.
+   - `var.enable_voice_agent` (`bool`, default `false`) conditionally deploys `modules/voice_bridge`.
+
+---
+
+## 5. Core Application Schemas & Contracts
+
+### 5.1 Universal Inbound Event (`core/schemas/event.py`)
+Use code with caution.
+Every channel (Email, Slack, WhatsApp, Voice Call, CloudWatch Webhook) must normalize into this payload before hitting core/engine/orchestrator.py:
+python class UniversalInboundEvent(BaseModel): event_id: str tenant_id: str                 # e.g., "acme_manufacturing" use_case_id: str               # e.g., "ap_reconciliation" channel: Literal["email", "slack", "teams", "whatsapp", "voice", "webhook"] session_id: str                # Maps to AgentCore Memory session actor_id: str                  # Sender email, phone number, or Slack user ID text_content: str              # Transcribed speech, email body, or alert JSON attachments: list[str] =    # S3 URIs (e.g., ["s3://bucket/tenant/invoices/inv_101.pdf"]) metadata: dict[str, Any] = {}
+
+5.2 Use Case Manifest (packs/<use_case_id>/manifest.yaml)
+
+The orchestrator reads this file at runtime to configure Bedrock AgentCore:
+```yaml
+use_case_id: "ap_reconciliation"
+version: "1.0.0"
+description: "3-way invoice matching against POs, GRNs, and vendor rate cards"
+model:
+primary_model_id: "anthropic.claude-sonnet-4-6"
+extraction_model_id: "amazon.nova-lite-v1:0"
+temperature: 0.0
+rag:
+knowledge_base_id_env: "BEDROCK_KB_ID"
+domain_filter: "ap_contracts"     # Enforced alongside tenant_id in Aurora pgvector
+top_k: 5
+search_type: "HYBRID"             # Semantic + keyword search in Aurora pgvector
+mcp_servers:
+• name: "erp_zoho"
+allowed_tools: ["get_purchase_order", "get_goods_receipt", "create_draft_bill"]
+• name: "email_comms"
+allowed_tools: ["draft_vendor_dispute_email"]
+• name: "voice_outbound"
+allowed_tools: ["trigger_outbound_call"] # Optional: call warehouse/vendor on mismatch
+guardrails:
+bedrock_guardrail_id_env: "BEDROCK_GUARDRAIL_ID"
+require_human_approval_for_tools:
+	• "create_draft_bill"
+	• "draft_vendor_dispute_email"
+	• "trigger_outbound_call"
+auto_approve_rules:
+max_amount: 10000
+max_price_variance_pct: 1.0
+hitl_channel:
+type: "slack"
+destination_env: "FINANCE_APPROVAL_WEBHOOK"
+```
+
+5.3 Aurora PostgreSQL pgvector Metadata Schema
+
+When provisioning Bedrock Knowledge Bases with Aurora PostgreSQL in infra/modules/database and infra/modules/bedrock_kb:
+• Initialize the vector extension (CREATE EXTENSION IF NOT EXISTS vector;) and create the Bedrock KB table with id, embedding vector(1024), chunks text, metadata jsonb, plus GIN/HNSW indexes.
+• Every ingested document MUST include tenant_id and domain in its .metadata.json file in S3.
+• core/engine/rag_client.py MUST automatically inject an andAll Bedrock retrieval filter:
+  python retrieval_filter = { "andAll": [ {"equals": {"key": "tenant_id", "value": event.tenant_id}}, {"equals": {"key": "domain", "value": manifest.rag.domain_filter}}, ] }
+• Never allow a retrieval call without tenant_id. Raise a SecurityError if tenant_id is missing or empty.
+
+6. Phase-by-Phase Implementation Plan for Claude Code
+
+Execute build tasks in this exact sequence:
+
+Phase 1: Core Engine + TFE Infrastructure + ap_reconciliation Pack
+
+1. Terraform / TFE Infrastructure (infra/):
+	• Build modular Terraform stacks (network, database with Aurora Serverless v2 + pgvector SQL init, bedrock_kb, agentcore, mcp_runtime, byoc_iam).
+	• Provide environments/client_byoc_template.tfvars demonstrating deployment into an existing customer VPC (create_vpc = false).
+2. Core Engine (core/):
+	• Implement manifest_loader.py and orchestrator.py using boto3 (bedrock-agent-runtime / AgentCore SDK).
+	• Implement rag_client.py with mandatory tenant_id + domain filtering and citation extraction.
+	• Implement hitl_manager.py so that when the LLM attempts to call any tool listed in guardrails.require_human_approval_for_tools, the orchestrator intercepts the tool call, saves the pending execution state to DynamoDB ApprovalQueue, sends a UniversalApprovalCard to Slack/Teams, and halts until an /approve/{approval_id} callback resumes execution.
+3. AP MCP Servers (mcp_servers/erp_zoho & email_comms):
+	• Build clean MCP servers using the official Python mcp SDK.
+	• Include mock/sandbox modes (MOCK_ERP=true) with realistic PO, GRN, and invoice fixtures so the entire AP 3-way match flow can be tested locally and demoed immediately without live ERP credentials.
+4. AP Pack (packs/ap_reconciliation/):
+	• Write prompts/extraction.md (strict JSON extraction of vendor name, GST/Tax ID, PO number, line items, unit prices, quantities, freight, taxes).
+	• Write prompts/system.md (step-by-step instructions: extract invoice -> query Bedrock KB for vendor rate card & approval SOP -> call get_purchase_order & get_goods_receipt -> compute line-by-line variance -> stage draft bill OR draft vendor dispute email -> submit for HITL approval).
+
+Phase 2: Extending to Support & Debugging (Zero Core Changes)
+
+Once Phase 1 tests pass:
+1. Create packs/customer_support/manifest.yaml (domain_filter: "product_manuals") and mcp_servers/ticketing_support/.
+2. Create packs/ops_debugging/manifest.yaml (domain_filter: "runbooks_and_rfos") and mcp_servers/ops_debugging/.
+3. Verify that switching use_case_id in UniversalInboundEvent seamlessly routes to the new KB namespace and MCP tools without touching core/engine/.
+
+Phase 3: Voice Agent Integration (core/channels/voice_adapter.py & mcp_servers/voice_outbound/)
+
+1. Inbound Voice (Support / Vendor Status Desk):
+	• Implement a low-latency Pipecat/LiveKit worker in core/channels/voice_adapter.py (deployed via infra/modules/voice_bridge when enable_voice_agent = true) that streams transcribed user turns into orchestrator.py with channel="voice" and session_id=call_sid.
+	• Enforce concise, spoken-friendly responses in voice mode (no markdown tables or long bullet lists; under 2–3 sentences per turn).
+2. Outbound Voice (AP Discrepancy Follow-Up):
+	• Expose trigger_outbound_call in mcp_servers/voice_outbound/. When AP detects a missing GRN or short shipment, the AP agent can (post-approval) trigger an outbound call to the warehouse supervisor, conduct a brief verification conversation using the same session_id, and log the call outcome back into the AP audit trail.
+
+7. Coding Standards & Guardrails for Claude Code
+
+• Terraform Standards: Always run terraform fmt -check and terraform validate logic; tag all AWS resources with Client = var.client_name, ManagedBy = "Terraform", and Platform = "AgentOS".
+• Type Safety: Every Python function signature and data boundary must use type hints and Pydantic v2 models.
+• Idempotency: Invoice ingestion and HITL approval callbacks must be idempotent (keyed by tenant_id + invoice_number or approval_id) to prevent duplicate ERP bill creation.
+• No Secrets in Code or State: Never hardcode credentials in .tfvars or Python files; always use AWS Secrets Manager ARNs and TFE sensitive variables.
+• Testing: Every new MCP server and pack must include pytest unit tests covering: (a) clean 3-way match, (b) price/quantity mismatch triggering a dispute, (c) tenant isolation filter enforcement, and (d) HITL pause/resume flow.

@@ -1,0 +1,25 @@
+[project]
+name = "agent-os"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "boto3>=1.40",
+  "pydantic>=2.8,<3",
+  "pyyaml>=6",
+  "structlog>=24",
+  "mcp>=2.4,<3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["core*", "mcp_servers*"]

@@ -1,0 +1,222 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AgentOS BYOC Bootstrap: Creates the OIDC Provider and least-privilege IAM Role
+  for Terraform Enterprise / HCP Terraform to deploy AgentOS infrastructure.
+
+Parameters:
+  TFEHostname:
+    Type: String
+    Default: app.terraform.io
+    Description: Use app.terraform.io for HCP Terraform, or your self-hosted TFE domain.
+  TFEOrganization:
+    Type: String
+    Description: Your exact Terraform Enterprise / HCP Terraform Organization name.
+  ClientName:
+    Type: String
+    Description: Short client identifier (e.g., self, acme). Must match workspace agent-os-<ClientName>.
+
+Resources:
+  # 1. Registers Terraform Enterprise as a trusted OIDC Identity Provider in AWS
+  TFEOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: !Sub 'https://${TFEHostname}'
+      ClientIdList:
+        - aws.workload.identity
+      ThumbprintList:
+        - 9e99a48a9960b14926bb7f3b02e22da2b0ab7280
+
+  # 2. The IAM Role TFE assumes during terraform plan & apply
+  AgentOSTFEDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'AgentOS-TFE-Deploy-Role-${ClientName}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref TFEOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'app.terraform.io:aud': aws.workload.identity
+              StringLike:
+                # Locks access strictly to your Organization and this Client's Workspace
+                'app.terraform.io:sub': !Sub 'organization:${TFEOrganization}:project:*:workspace:agent-os-${ClientName}:run_phase:*'
+
+      Policies:
+        # Policy A: Infrastructure Provisioning (Create/Update/Delete AWS Resources)
+        - PolicyName: AgentOS-Infrastructure-Provisioner
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: NetworkingAndVPC
+                Effect: Allow
+                Action:
+                  - ec2:*Vpc*
+                  - ec2:*Subnet*
+                  - ec2:*SecurityGroup*
+                  - ec2:*Route*
+                  - ec2:*Gateway*
+                  - ec2:*Address*
+                  - ec2:*NetworkInterface*
+                  - ec2:Describe*
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
+                  - route53:AssociateVPCWithHostedZone # interface endpoints with private DNS
+                Resource: '*'
+
+              - Sid: DatabaseAndStateStorage
+                Effect: Allow
+                Action:
+                  - rds:*
+                  - dynamodb:*
+                  - s3:CreateBucket
+                  - s3:DeleteBucket
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketVersioning
+                  - s3:PutEncryptionConfiguration
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutBucketTagging
+                  - s3:GetBucket*
+                  - s3:ListBucket
+                Resource: '*'
+
+              - Sid: BedrockAndAgentCore
+                Effect: Allow
+                Action:
+                  - bedrock:*
+                  - bedrock-agentcore:*
+                  - aoss:*
+                Resource: '*'
+
+              - Sid: ComputeMCPAndLogging
+                Effect: Allow
+                Action:
+                  - lambda:*
+                  - ecs:*
+                  - ecr:*
+                  - apigateway:*
+                  - logs:*
+                  - events:*
+                  - sqs:*
+                  - ses:*
+                  - application-autoscaling:*
+                Resource: '*'
+
+              - Sid: KMSAndSecretShellsOnly
+                Effect: Allow
+                Action:
+                  - kms:CreateKey
+                  - kms:CreateAlias
+                  - kms:DescribeKey
+                  - kms:EnableKeyRotation
+                  - kms:PutKeyPolicy
+                  - kms:TagResource
+                  - kms:ScheduleKeyDeletion
+                  - kms:GetKeyPolicy
+                  - kms:GetKeyRotationStatus
+                  - kms:ListResourceTags
+                  - kms:ListAliases
+                  - kms:UpdateAlias
+                  - kms:DeleteAlias
+                  - kms:UpdateKeyDescription
+                  - kms:UntagResource
+                  - kms:CreateGrant
+                  - secretsmanager:CreateSecret
+                  - secretsmanager:DeleteSecret
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:TagResource
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:UntagResource
+                  - secretsmanager:GetResourcePolicy
+                Resource: '*'
+
+              # Encrypting new resources with the customer key, only via these services
+              - Sid: UseKeyThroughServicesOnly
+                Effect: Allow
+                Action:
+                  - kms:Encrypt
+                  - kms:Decrypt
+                  - kms:GenerateDataKey*
+                Resource: '*'
+                Condition:
+                  StringLike:
+                    'kms:ViaService':
+                      - !Sub 'secretsmanager.${AWS::Region}.amazonaws.com'
+                      - !Sub 'rds.${AWS::Region}.amazonaws.com'
+                      - !Sub 'dynamodb.${AWS::Region}.amazonaws.com'
+                      - !Sub 's3.${AWS::Region}.amazonaws.com'
+                      - !Sub 'bedrock.${AWS::Region}.amazonaws.com'
+                      - !Sub 'bedrock-agentcore.${AWS::Region}.amazonaws.com'
+
+              - Sid: S3BucketConfigurationReads
+                Effect: Allow
+                Action:
+                  - s3:GetEncryptionConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:GetAccelerateConfiguration
+                  - s3:GetReplicationConfiguration
+                Resource: '*'
+
+              # Explicit Data-Plane Deny: TFE can NEVER read customer invoice files or API passwords
+              - Sid: DenyReadingCustomerSensitiveData
+                Effect: Deny
+                Action:
+                  - s3:GetObject
+                  - secretsmanager:GetSecretValue
+                  - dynamodb:GetItem
+                  - dynamodb:BatchGetItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource: '*'
+
+        # Policy B: Scoped IAM Creation (Allows TFE to create execution roles ONLY for AgentOS)
+        - PolicyName: AgentOS-Scoped-IAM-Manager
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ManageAgentOSServiceRoles
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:UpdateRole
+                  - iam:TagRole
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:ListRoleTags
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PassRole
+                Resource:
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/agent-os-*'
+
+              - Sid: ServiceLinkedRoles
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*'
+                Condition:
+                  StringLike:
+                    'iam:AWSServiceName':
+                      - rds.amazonaws.com
+                      - '*.bedrock-agentcore.amazonaws.com'
+                      - lambda.amazonaws.com
+                      - ops.apigateway.amazonaws.com
+
+Outputs:
+  DeployRoleArn:
+    Description: Paste this ARN into TFE Workspace Environment Variable TFC_AWS_RUN_ROLE_ARN
+    Value: !GetAtt AgentOSTFEDeployRole.Arn
+  OIDCProviderArn:
+    Description: Registered OIDC Provider ARN
+    Value: !Ref TFEOIDCProvider

@@ -1,0 +1,38 @@
+use_case_id: "ap_reconciliation"
+version: "1.0.0"
+description: "3-way invoice matching against POs, GRNs, and vendor rate cards"
+model:
+  primary_model_id: "amazon.nova-lite-v1:0"
+  extraction_model_id: "amazon.nova-lite-v1:0"
+  temperature: 0.0
+rag:
+  knowledge_base_id_env: "BEDROCK_KB_ID"
+  domain_filter: "ap_contracts"
+  top_k: 5
+  search_type: "HYBRID"
+mcp_servers:
+  - name: "erp_zoho"
+    allowed_tools: ["get_purchase_order", "get_goods_receipt", "get_vendor", "match_invoice", "create_draft_bill"]
+  - name: "email_comms"
+    allowed_tools: ["draft_vendor_dispute_email"]
+  - name: "voice_outbound"        # Phase 3; skipped until the server exists
+    allowed_tools: ["trigger_outbound_call"]
+guardrails:
+  bedrock_guardrail_id_env: "BEDROCK_GUARDRAIL_ID"
+  require_human_approval_for_tools:
+    - "create_draft_bill"
+    - "draft_vendor_dispute_email"
+    - "trigger_outbound_call"
+  # Delete this block to require approval for every bill.
+  auto_approve_rules:
+    tools: ["create_draft_bill"]
+    evidence_tool: "match_invoice"
+    bind_fields: ["invoice_number", "po_number", "lines", "freight", "tax_amount", "total_amount"]
+    require_true: ["clean_match"]
+    max_amount: 10000
+    max_price_variance_pct: 1.0
+hitl_channel:
+  type: "slack"
+  destination_env: "FINANCE_APPROVAL_WEBHOOK"
+extraction_prompt: "prompts/extraction.md"
+workflow: "workflow.py"   # rules first; remove to let the model drive every step

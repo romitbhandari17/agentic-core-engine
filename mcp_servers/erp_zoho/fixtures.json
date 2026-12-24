@@ -1,0 +1,25 @@
+{
+  "vendors": {
+    "V-100": {"vendor_id": "V-100", "name": "Bharat Fasteners Pvt Ltd", "gstin": "27AABCB1234F1Z5", "email": "accounts@bharatfasteners.example"},
+    "V-200": {"vendor_id": "V-200", "name": "Deccan Packaging LLP", "gstin": "29AAGFD5678K1Z2", "email": "billing@deccanpack.example"}
+  },
+  "purchase_orders": {
+    "PO-1001": {"po_number": "PO-1001", "vendor_id": "V-100", "currency": "INR", "tax_rate_pct": 18.0, "freight": 200.0,
+      "lines": [{"sku": "BOLT-M8", "description": "M8 hex bolt", "quantity": 1000, "unit_price": 4.5},
+                {"sku": "NUT-M8", "description": "M8 hex nut", "quantity": 1000, "unit_price": 1.5}]},
+    "PO-1002": {"po_number": "PO-1002", "vendor_id": "V-200", "currency": "INR", "tax_rate_pct": 18.0, "freight": 500.0,
+      "lines": [{"sku": "CARTON-L", "description": "Large corrugated carton", "quantity": 500, "unit_price": 42.0}]}
+  },
+  "goods_receipts": {
+    "PO-1001": [{"grn_number": "GRN-5001", "lines": [{"sku": "BOLT-M8", "quantity": 1000}, {"sku": "NUT-M8", "quantity": 1000}]}],
+    "PO-1002": [{"grn_number": "GRN-5002", "lines": [{"sku": "CARTON-L", "quantity": 450}]}]
+  },
+  "invoices": {
+    "BF/24-25/101": {"invoice_number": "BF/24-25/101", "vendor_gstin": "27AABCB1234F1Z5", "po_number": "PO-1001",
+      "lines": [{"sku": "BOLT-M8", "quantity": 1000, "unit_price": 4.5}, {"sku": "NUT-M8", "quantity": 1000, "unit_price": 1.5}],
+      "freight": 200.0, "tax_amount": 1080.0, "total_amount": 7280.0},
+    "DP-778": {"invoice_number": "DP-778", "vendor_gstin": "29AAGFD5678K1Z2", "po_number": "PO-1002",
+      "lines": [{"sku": "CARTON-L", "quantity": 500, "unit_price": 45.0}],
+      "freight": 500.0, "tax_amount": 4050.0, "total_amount": 27050.0}
+  }
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "name": "draft_vendor_dispute_email",
+    "description": "Draft a dispute email to a vendor. Does not send.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "invoice_number": {
+          "type": "string"
+        },
+        "vendor_email": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "invoice_number",
+        "vendor_email",
+        "subject",
+        "body"
+      ]
+    }
+  },
+  {
+    "name": "send_approved_email",
+    "description": "Send an approved draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "draft_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "draft_id"
+      ]
+    }
+  }
+]

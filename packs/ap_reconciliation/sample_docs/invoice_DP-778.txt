@@ -1,0 +1,7 @@
+TAX INVOICE
+Deccan Packaging LLP   GSTIN 29AAGFD5678K1Z2
+Invoice No: DP-778     Date: 2026-12-18     PO: PO-1002
+CARTON-L  Large corrugated carton   Qty 500   Rate 45.00   Amount 22500.00
+Freight 500.00
+IGST 18% 4050.00
+TOTAL INR 27050.00

@@ -1,0 +1,164 @@
+# Architecture decision and change records
+
+Add a new record at the bottom for every change. Do not rewrite old records; if a decision changes,
+add a new one and mark the old one "Superseded by ADR-nnn".
+
+Status values: **Proposed** (implemented or suggested, not yet reviewed), **Accepted**, **Superseded**.
+
+## ADR-001: Phase 1 code base
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Phase 1 of `context.txt`: core engine, TFE infrastructure and the AP reconciliation pack.
+- Change: Added `core/` (schemas, engine, channels), `mcp_servers/` (`erp_zoho`, `email_comms`),
+  `packs/ap_reconciliation/`, `infra/` (root, six modules, two tfvars files), `tests/`, `scripts/`,
+  two Dockerfiles, `pyproject.toml` and `README.md`.
+- Consequences: Zoho and email are mock only. Not yet deployed or run against real AWS or a real model.
+
+## ADR-002: AWS provider 6.x
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The spec says `~> 5.x`, which has no AgentCore resources.
+- Change: `infra/versions.tf` requires `~> 6.20`.
+- Consequences: Departs from the spec.
+
+## ADR-003: Wider TFE bootstrap role
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The existing role lacked permissions this stack needs.
+- Change: `infra/bootstrap/bootstrap-tfe-role.yml` adds AgentCore, KMS, S3 configuration reads, IAM role
+  update and service-linked role permissions, and denies DynamoDB data reads.
+- Consequences: The CloudFormation stack must be updated before the first apply. The role can do more
+  than before. Its data-read denies are a guard rail, not a hard boundary.
+
+## ADR-004: Two-step deployment with container images
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The agent runtime and MCP servers need images, and the image repositories are created by Terraform.
+- Change: With `agent_image_uri` and `mcp_image_uri` empty, the runtime, MCP functions and approval API
+  are skipped. Push images with `scripts/build_and_push.sh`, set both variables and apply again.
+- Consequences: A new client needs two applies. Image builds have not been tested (Docker was not running).
+
+## ADR-005: Database setup through the RDS Data API
+- Date: 2026-12-24
+- Status: Proposed
+- Context: TFE runners cannot reach a private Aurora cluster.
+- Change: A Lambda function creates the pgvector schema through the Data API and generates the
+  `bedrock_user` password into Secrets Manager.
+- Consequences: The password never enters Terraform state. No PostgreSQL provider is used.
+
+## ADR-006: Lambda zips rebuilt when their source changes
+- Date: 2026-12-24
+- Status: Proposed
+- Context: HCP Terraform may apply on a different machine than it planned on, losing zips built during plan.
+- Change: The `archive_file` data sources depend on a `terraform_data` hash of the source file.
+- Consequences: Replacing a function without a source change could still miss the zip. Untested on HCP Terraform.
+
+## ADR-007: Auto-approval needs matching evidence
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Amounts and variances stated by the model alone cannot be trusted.
+- Change: A bill skips approval only if a clean `match_invoice` result has the same invoice number, PO,
+  lines, freight, tax and total, within 10,000 and 1% variance.
+- Consequences: It still relies on the model copying the invoice correctly. Removing `auto_approve_rules`
+  from the manifest requires approval for every bill.
+
+## ADR-008: Tenant isolation enforced by the engine
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The model must not be able to choose whose data it reads or writes.
+- Change: The engine sets `tenant_id` on tool calls and hides it from the model, filters retrieval by tenant
+  and domain, rechecks returned chunks, and limits attachments to the tenant's S3 prefix. Only
+  `knowledge/` is indexed.
+- Consequences: Whoever can invoke the runtime is trusted to state the tenant.
+
+## ADR-009: Phase 1 simplifications
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Keeping Phase 1 small.
+- Change: The extraction model reads invoices (no Textract or Step Functions). Teams cards are notification
+  only. The email adapter is not connected to SES. `byoc_iam` creates an optional observe-only support role.
+- Consequences: These remain open work.
+
+## ADR-010: Detailed architecture document
+- Date: 2026-12-24
+- Status: Proposed
+- Context: A detailed description of the architecture and of what was added in each folder was requested.
+- Change: Added `docs/architecture.md`: flows, per-module changes, data and security, status and known limits.
+  No code changed.
+- Consequences: It must be updated when modules change.
+
+## ADR-010: Route 53 permission for private DNS endpoints
+- Date: 2026-12-24
+- Status: Proposed
+- Context: A review of the deploy role against the Terraform resources found that interface endpoints with
+  private DNS can require `route53:AssociateVPCWithHostedZone`.
+- Change: Added that action to `infra/bootstrap/bootstrap-tfe-role.yml`. Extends ADR-003.
+- Consequences: Update the CloudFormation stack before the first apply. Not yet tested against AWS.
+
+## ADR-011: Static cost and automation dashboard
+- Date: 2026-12-24
+- Status: Proposed
+- Context: A static UI was requested to show clients the parts of the platform and their running costs.
+- Change: Added `ui/index.html`, a self-contained page with a cost estimator. It is not deployed by Terraform
+  and reads no live data.
+- Consequences: Rates are typed into the page, several unconfirmed against AWS pricing. Verify before quoting.
+
+## ADR-012: Model override examples in environment files
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The per-client model settings were not visible in `self.tfvars`.
+- Change: Added commented overrides to `self.tfvars`; changed the template's Nova example from `apac.` to
+  `us.` to match its region.
+- Consequences: No behaviour change. Model ids are not verified against an AWS account.
+
+## ADR-013: Rules first, model as fallback; Nova Lite as primary
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The POC should use as little AI as possible.
+- Change: Added a per-pack `workflow` (`packs/ap_reconciliation/workflow.py`) that reads known text
+  invoices and drives the tool calls with fixed rules; the model is called only when it returns nothing.
+  Primary model default changed to Amazon Nova Lite. Model calls are audited as `model_call`. Dashboard
+  updated. Extends ADR-012.
+- Consequences: PDFs and images still need the extraction model. Rules act on the invoice and do not read
+  instructions in the message body. Nova Lite is untested as the fallback. Approval rules are unchanged.
+
+## ADR-014: Models set in environment files
+- Date: 2026-12-24
+- Status: Proposed
+- Context: The model used for each client should be visible in its variables file.
+- Change: Set both model ids to `amazon.nova-lite-v1:0` in `self.tfvars` and the client template.
+- Consequences: These override the manifest. Clients outside us-east-1 may need an inference profile id.
+
+## ADR-015: Public or private network mode per client
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Interface endpoints and NAT are most of the fixed cost, and not every client needs them.
+- Change: Added `network_mode` (default `private`). `public` runs the agent and MCP Lambdas outside the
+  VPC and creates no interface endpoints or NAT. Aurora stays in private subnets. `self.tfvars` uses
+  `public`. Dashboard updated.
+- Consequences: Public mode has no private path to on-premises systems and less control of outbound traffic.
+  Not yet applied to AWS.
+
+## ADR-016: Activity view in the dashboard
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Users want to see what their agents are doing.
+- Change: `ui/index.html` shows runs and metrics from audit records: built-in sample data, or a JSON export
+  of the audit table loaded in the browser.
+- Consequences: No live feed; that needs a login and a read API. Token use and cost per run are not recorded.
+
+## ADR-017: Public vs private security write-up
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Clients need to know what security each network mode gives.
+- Change: Added `docs/public-vs-private.md`. No code changed. Describes the modes of ADR-015.
+- Consequences: Written from the Terraform code, not tested on AWS. Update it when network settings change.
+
+## ADR-018: Standard .gitignore
+- Date: 2026-12-24
+- Status: Proposed
+- Context: Editor, OS, build and secret files should stay out of the repository.
+- Change: Expanded `.gitignore` to cover version control leftovers, IDE files, OS files, Python, test
+  reports, Terraform, secrets and logs.
+- Consequences: XML is ignored only for IDE folders and test reports, not every `*.xml`.
+  `*.tfvars` and `.terraform.lock.hcl` stay tracked.

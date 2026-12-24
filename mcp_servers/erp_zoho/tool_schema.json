@@ -1,0 +1,199 @@
+[
+  {
+    "name": "get_purchase_order",
+    "description": "Fetch a purchase order with its lines and terms.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "po_number": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "po_number"
+      ]
+    }
+  },
+  {
+    "name": "get_goods_receipt",
+    "description": "Fetch goods receipt notes (GRN) for a purchase order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "po_number": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "po_number"
+      ]
+    }
+  },
+  {
+    "name": "get_vendor",
+    "description": "Fetch vendor master data.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "vendor_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "vendor_id"
+      ]
+    }
+  },
+  {
+    "name": "match_invoice",
+    "description": "3-way match an invoice against its PO, GRNs and rate card prices.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "invoice_number": {
+          "type": "string"
+        },
+        "po_number": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "unit_price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sku",
+              "quantity",
+              "unit_price"
+            ]
+          }
+        },
+        "freight": {
+          "type": "number"
+        },
+        "tax_amount": {
+          "type": "number"
+        },
+        "total_amount": {
+          "type": "number"
+        },
+        "vendor_gstin": {
+          "type": "string"
+        },
+        "contracted_prices": {
+          "type": "array",
+          "description": "Unit prices from the vendor rate card",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "unit_price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sku",
+              "unit_price"
+            ]
+          }
+        }
+      },
+      "required": [
+        "tenant_id",
+        "invoice_number",
+        "po_number",
+        "lines",
+        "total_amount",
+        "vendor_gstin"
+      ]
+    }
+  },
+  {
+    "name": "create_draft_bill",
+    "description": "Create a draft vendor bill in the ERP.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "invoice_number": {
+          "type": "string"
+        },
+        "po_number": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "unit_price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sku",
+              "quantity",
+              "unit_price"
+            ]
+          }
+        },
+        "freight": {
+          "type": "number"
+        },
+        "tax_amount": {
+          "type": "number"
+        },
+        "total_amount": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "invoice_number",
+        "po_number",
+        "lines",
+        "total_amount"
+      ]
+    }
+  }
+]

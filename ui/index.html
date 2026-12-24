@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent OS: AP automation, activity and costs</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--bar:#2a78d6}
+@media (prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--bar:#3987e5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 12px}
+.mute{color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.tile,.step{border:1px solid var(--line);border-radius:8px;padding:12px}
+.tile b{display:block;font-size:28px}
+label{display:block;font-size:13px;color:var(--mute)}
+input,select{width:100%;padding:6px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.row{display:grid;grid-template-columns:minmax(110px,230px) 1fr 80px;gap:10px;align-items:center;padding:3px 0}
+.row:hover{background:var(--bg)}
+.fill{height:14px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Agent OS: accounts payable automation</h1>
+<p class="mute">What it does, what it is made of, and what it may cost to run in your AWS account.
+<strong>All costs are estimates in USD (us-east-1), not a quote.</strong> Phase 1 has not yet been deployed or measured.</p>
+
+<section>
+<h2>Agent activity</h2>
+<p class="mute" id="source" aria-live="polite"></p>
+<label>Load your audit table export (JSON). The file is read in your browser and not uploaded.
+<input id="file" type="file" accept=".json,application/json"></label>
+<div class="grid" id="metrics" style="margin-top:14px"></div>
+<div class="scroll" style="margin-top:12px"><table>
+<thead><tr><th>Started (UTC)</th><th>Session</th><th>Status</th><th>AI calls</th><th>Steps</th></tr></thead>
+<tbody id="runs"></tbody></table></div>
+</section>
+
+<section>
+<h2>Estimate your monthly cost</h2>
+<div class="grid">
+  <label>Invoices per month<input id="invoices" type="number" min="0" step="100" value="1000"></label>
+  <label>Network<select id="network">
+    <option value="public">Public: lower cost, AWS-managed networking</option>
+    <option value="new">Private: new VPC with NAT gateway</option>
+    <option value="existing">Private: your existing VPC</option>
+  </select></label>
+</div>
+<div class="grid" style="margin-top:14px" aria-live="polite">
+  <div class="tile">Total per month<b id="total"></b></div>
+  <div class="tile">Fixed, even with no invoices<b id="fixed"></b></div>
+  <div class="tile">Usage, grows with invoices<b id="usage"></b></div>
+  <div class="tile">Average per invoice<b id="each"></b></div>
+</div>
+</section>
+
+<section>
+<h2>Monthly cost by part</h2>
+<div id="bars"></div>
+<details style="margin-top:12px"><summary>Table with calculation basis</summary>
+<div class="scroll"><table><thead><tr><th>Part</th><th>Type</th><th>Basis</th><th class="num">USD / month</th></tr></thead><tbody id="rows"></tbody></table></div>
+</details>
+</section>
+
+<section>
+<h2>How an invoice is processed</h2>
+<p class="mute">Fixed rules run these steps. AI is used only when the rules are not sure.</p>
+<div class="grid">
+  <div class="step"><b>1. Read</b><br>Rules read text invoices in a known layout; a model reads PDFs, images and anything else.</div>
+  <div class="step"><b>2. Look up</b><br>Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched.</div>
+  <div class="step"><b>3. Match</b><br>3-way match of invoice, purchase order and goods receipt.</div>
+  <div class="step"><b>4. Decide</b><br>A clean match up to 10,000 (invoice currency) and within 1% price variance can create a draft bill automatically.</div>
+  <div class="step"><b>5. Approve</b><br>Otherwise a person approves in Slack before a draft bill or dispute email is drafted.</div>
+</div>
+</section>
+
+<section>
+<h2>Parts of the platform</h2>
+<div class="scroll"><table>
+<thead><tr><th>Part</th><th>What it does</th><th>Phase 1 status</th></tr></thead>
+<tbody>
+<tr><td>Agent engine (AgentCore Runtime)</td><td>Runs the workflow</td><td><span class="tag">Built, not deployed</span></td></tr>
+<tr><td>Bedrock models and guardrail</td><td>Reading, reasoning, prompt-attack filtering</td><td><span class="tag">Built, not run on real models</span></td></tr>
+<tr><td>Knowledge Base on Aurora pgvector</td><td>Searches your documents, filtered by tenant and domain</td><td><span class="tag">Built, not deployed</span></td></tr>
+<tr><td>ERP connector (Zoho)</td><td>Purchase orders, receipts, draft bills</td><td><span class="tag">Sample data only</span></td></tr>
+<tr><td>Email connector</td><td>Drafts vendor dispute emails</td><td><span class="tag">Drafts only, sending not connected</span></td></tr>
+<tr><td>Approvals</td><td>Slack approve / reject</td><td><span class="tag">Built; Teams is notify only</span></td></tr>
+<tr><td>Audit trail (DynamoDB)</td><td>Records what was done</td><td><span class="tag">Built, not deployed</span></td></tr>
+<tr><td>Voice calls</td><td>Outbound vendor calls</td><td><span class="tag">Not built</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<details><summary>Rates and assumptions (edit to match your contract and volumes)</summary>
+<p class="mute">Checked 24 Dec 2026. "Third party" means found in secondary sources; "Unconfirmed" means not found in a current source. Verify all of them on the AWS pricing pages before quoting.</p>
+<div class="grid" id="rates"></div>
+</details>
+<p class="mute">Not included: taxes, AWS support, data transfer and data processing charges, NAT and endpoint traffic, database I/O, HCP Terraform / TFE, Slack and ERP subscriptions, and engineering or support fees. Free tiers are ignored.</p>
+</section>
+</main>
+<script>
+const R = [
+ ["hours","Hours per month",730,"Assumption"],
+ ["endpoint","Interface endpoint, per AZ-hour",0.01,"AWS / third party"],
+ ["endpoints","Interface endpoints",9,"From Terraform"],
+ ["azs","Availability zones",2,"From Terraform"],
+ ["nat","NAT gateway, per hour",0.045,"Third party, confirm region"],
+ ["ipv4","Public IPv4, per hour",0.005,"AWS"],
+ ["acu","Aurora, per ACU-hour",0.12,"Third party"],
+ ["avgAcu","Average Aurora ACUs (minimum 0.5)",0.5,"Assumption"],
+ ["dbGb","Database storage, GB",5,"Assumption"],
+ ["gbMonth","Aurora storage, per GB-month",0.10,"Third party"],
+ ["secret","Secret, per month (4 secrets)",0.40,"Unconfirmed"],
+ ["kms","KMS key, per month",1,"Unconfirmed"],
+ ["misc","Logs, images, S3 per month",5,"Assumption"],
+ ["inRate","Primary model (Nova Lite) input, per 1M tokens",0.06,"Unconfirmed"],
+ ["outRate","Primary model (Nova Lite) output, per 1M tokens",0.24,"Unconfirmed"],
+ ["fallback","Invoices needing the primary model, %",20,"Assumption"],
+ ["inTok","Primary input tokens per such invoice",30000,"Assumption"],
+ ["outTok","Primary output tokens per such invoice",2500,"Assumption"],
+ ["novaIn","Nova Lite input, per 1M tokens",0.06,"Unconfirmed"],
+ ["novaOut","Nova Lite output, per 1M tokens",0.24,"Unconfirmed"],
+ ["novaInTok","Nova input tokens per invoice",3000,"Assumption"],
+ ["novaOutTok","Nova output tokens per invoice",600,"Assumption"],
+ ["guard","Guardrail, per 1,000 text units",0.15,"Unconfirmed"],
+ ["units","Guardrail text units per invoice",30,"Assumption"],
+ ["cpu","Runtime, per vCPU-hour",0.1276,"Third party, sources differ"],
+ ["mem","Runtime, per GB-hour",0.0169,"Third party, sources differ"],
+ ["cpuSec","Active vCPU-seconds per invoice",10,"Assumption"],
+ ["gbSec","Memory GB-seconds per invoice",120,"Assumption"],
+ ["other","Gateway, memory, Lambda, DynamoDB, search per invoice",0.002,"Assumption"]
+];
+const $ = id => document.getElementById(id);
+$("rates").innerHTML = R.map(([k,l,v,s]) =>
+  `<label>${l} <span class="tag">${s}</span><input id="r_${k}" type="number" min="0" step="any" value="${v}"></label>`).join("");
+
+const money = (n,d=0) => "$" + n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function render(){
+  const r = Object.fromEntries(R.map(([k]) => [k, Math.max(0, +$("r_"+k).value || 0)]));
+  const n = Math.max(0, +$("invoices").value || 0);
+  const isNew = $("network").value === "new";
+  const parts = [
+    ["Private network endpoints","Fixed",$("network").value==="public"?0:r.endpoints*r.azs*r.endpoint*r.hours,"private mode: endpoints × zones × hourly rate × hours"],
+    ["NAT gateway and public IP","Fixed",isNew?(r.nat+r.ipv4)*r.hours:0,isNew?"(NAT + IPv4 rate) × hours":"Not created in this mode"],
+    ["Aurora database","Fixed",r.avgAcu*r.acu*r.hours+r.dbGb*r.gbMonth,"ACUs × rate × hours, plus storage"],
+    ["Keys, secrets, logs, storage","Fixed",4*r.secret+r.kms+r.misc,"4 secrets + 1 key + logs and storage"],
+    ["AI model: fallback reasoning","Usage",n*Math.min(r.fallback,100)/100*(r.inTok*r.inRate+r.outTok*r.outRate)/1e6,"share needing AI × tokens × rate"],
+    ["AI model: reading PDFs and images","Usage",n*(r.novaInTok*r.novaIn+r.novaOutTok*r.novaOut)/1e6,"tokens × rate"],
+    ["Guardrail","Usage",n*r.units*r.guard/1000,"text units × rate"],
+    ["Agent runtime","Usage",n*(r.cpuSec*r.cpu+r.gbSec*r.mem)/3600,"vCPU and memory time × rate"],
+    ["Other per-invoice services","Usage",n*r.other,"allowance per invoice"]
+  ];
+  const sum = t => parts.filter(p => !t || p[1]===t).reduce((a,p) => a+p[2], 0);
+  $("total").textContent = money(sum());
+  $("fixed").textContent = money(sum("Fixed"));
+  $("usage").textContent = money(sum("Usage"));
+  $("each").textContent = n ? money(sum()/n,2) : "n/a";
+  const sorted = [...parts].sort((a,b) => b[2]-a[2]);
+  const max = sorted[0][2] || 1;
+  $("bars").innerHTML = sorted.map(([name,type,v,basis]) =>
+    `<div class="row" title="${name} (${type}): ${money(v,2)}. ${basis}"><span>${name}</span><div><div class="fill" style="width:${v/max*100}%;${v?"":"display:none"}"></div></div><span class="num">${money(v,v<10?2:0)}</span></div>`).join("");
+  $("rows").innerHTML = sorted.map(([name,type,v,basis]) =>
+    `<tr><td>${name}</td><td>${type}</td><td>${basis}</td><td class="num">${money(v,2)}</td></tr>`).join("");
+}
+document.addEventListener("input", render);
+render();
+</script>
+<script>
+const SAMPLE = [{"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.630293+00:00#d974700693a440ed96beaaa961932f8d", "kind": "inbound", "detail": "{}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.634651+00:00#ff1e210cc93245ecae26c66490d0d291", "kind": "tool_call", "detail": "{\"tool\": \"get_purchase_order\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.634736+00:00#1ee7c7e61d1243a499f5f0fc15312a8a", "kind": "tool_call", "detail": "{\"tool\": \"get_goods_receipt\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.634791+00:00#dd10954d5ab847e6b9fb911085fc8c90", "kind": "tool_call", "detail": "{\"tool\": \"get_vendor\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.634844+00:00#a2335e02beb546ee8267f12faf14c523", "kind": "retrieval", "detail": "{}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.635048+00:00#e39ce8ce6ec348fab184893986571eb5", "kind": "tool_call", "detail": "{\"tool\": \"match_invoice\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.635127+00:00#913f058cdaed4c5f882193b15ce03d8d", "kind": "auto_approved", "detail": "{\"tool\": \"create_draft_bill\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.635156+00:00#362baf5f3e314e73ab98368270dee3d4", "kind": "tool_call", "detail": "{\"tool\": \"create_draft_bill\"}"}, {"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.635215+00:00#6d4bbbc3601d4f5aae780eb2b08e4918", "kind": "response", "detail": "{}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.638570+00:00#d036d1c631f9412ab13b56f88d1a94cf", "kind": "inbound", "detail": "{}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.639786+00:00#73c24d90032341f6bbe7bc24c50b268f", "kind": "tool_call", "detail": "{\"tool\": \"get_purchase_order\"}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.639855+00:00#b9e887e59bce4948b6a98b702ebbafe1", "kind": "tool_call", "detail": "{\"tool\": \"get_goods_receipt\"}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.639906+00:00#46fd7d5697a7435889b35e9002761a79", "kind": "tool_call", "detail": "{\"tool\": \"get_vendor\"}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.639958+00:00#be02dd78b40a4f89ae81e10424ccc804", "kind": "retrieval", "detail": "{}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.640113+00:00#79e315710bd145bcbcf3f8cdc9c08ed5", "kind": "tool_call", "detail": "{\"tool\": \"match_invoice\"}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.640499+00:00#993af5a936b74176884ddc34f82df9c3", "kind": "approval_requested", "detail": "{}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.640729+00:00#579d259b2ef949339fe6d02c19b1f287", "kind": "approval_decision", "detail": "{\"approve\": true}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.644107+00:00#ad4d8164f077423e9199fab31add615a", "kind": "tool_call", "detail": "{\"tool\": \"draft_vendor_dispute_email\"}"}, {"pk": "acme#invoice-2", "sk": "2026-12-24T10:41:50.645407+00:00#b8280a3ea18a43f58199fdc9957ff7b3", "kind": "response", "detail": "{}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.648212+00:00#3ff89f8bb7e34e80a1dde55a2463e303", "kind": "inbound", "detail": "{}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649208+00:00#9a40e633ed844d5198a14022b5edc8f5", "kind": "tool_call", "detail": "{\"tool\": \"get_purchase_order\"}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649261+00:00#3c70f2b08a744e7cbd827561a7b5173a", "kind": "tool_call", "detail": "{\"tool\": \"get_goods_receipt\"}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649305+00:00#f1e9c60cb2974dba95edf38c25485646", "kind": "tool_call", "detail": "{\"tool\": \"get_vendor\"}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649349+00:00#169280888b57424d86903696443fb8e3", "kind": "retrieval", "detail": "{}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649417+00:00#a5bdfa74fb7f466984290455fee55bdd", "kind": "tool_call", "detail": "{\"tool\": \"match_invoice\"}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649548+00:00#0ba7e28fa4f24e0c902190defc70c276", "kind": "approval_requested", "detail": "{}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.649625+00:00#67e005d481794676ac30889070d2a0d4", "kind": "approval_decision", "detail": "{\"approve\": false}"}, {"pk": "acme#invoice-3", "sk": "2026-12-24T10:41:50.653531+00:00#33ddd7c5e0c4479289bd7beddad75a52", "kind": "response", "detail": "{}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.656347+00:00#504186f36be84e8db7dd32466c9e931a", "kind": "inbound", "detail": "{}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657520+00:00#d8d9d7c76c244932bc6ce0608d62cecf", "kind": "tool_call", "detail": "{\"tool\": \"get_purchase_order\"}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657569+00:00#d0542dd351214c1dbfa9471d7ec32c2e", "kind": "tool_call", "detail": "{\"tool\": \"get_goods_receipt\"}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657609+00:00#4bbeee455ed040d18143ceeec0e68cab", "kind": "tool_call", "detail": "{\"tool\": \"get_vendor\"}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657649+00:00#0e548176edf94310ae5c2bc46365c74b", "kind": "retrieval", "detail": "{}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657716+00:00#c94d736dfc444865b9e82f1cfc76ba86", "kind": "tool_call", "detail": "{\"tool\": \"match_invoice\"}"}, {"pk": "acme#invoice-4", "sk": "2026-12-24T10:41:50.657840+00:00#bd97c03e579e4f66b9f95cd75c52333f", "kind": "approval_requested", "detail": "{}"}, {"pk": "acme#invoice-5", "sk": "2026-12-24T10:41:50.660451+00:00#5314d86ef23842968666e0d56d88d794", "kind": "inbound", "detail": "{}"}, {"pk": "acme#invoice-5", "sk": "2026-12-24T10:41:50.660491+00:00#45f9dee42c714800b4ba430439745d5b", "kind": "model_call", "detail": "{\"purpose\": \"extraction\"}"}, {"pk": "acme#invoice-5", "sk": "2026-12-24T10:41:50.661401+00:00#2015fbc31ad443228c2ef7dcea82fa8d", "kind": "model_call", "detail": "{\"purpose\": \"reasoning\"}"}, {"pk": "acme#invoice-5", "sk": "2026-12-24T10:41:50.661421+00:00#fd119821f872482d9efb4645d7f18ff6", "kind": "response", "detail": "{}"}];
+
+const plain = v => v && typeof v === "object" && "S" in v ? v.S : v; // aws dynamodb scan wraps strings
+
+function toRuns(records){
+  const items = records.map(r => {
+    const item = Object.fromEntries(Object.entries(r).map(([k,v]) => [k, plain(v)]));
+    let detail = {};
+    try { detail = JSON.parse(item.detail || "{}"); } catch {}
+    return {pk:String(item.pk || ""), sk:String(item.sk || ""), kind:String(item.kind || ""), detail};
+  }).sort((a,b) => a.sk.localeCompare(b.sk));
+  const runs = [], open = new Map();
+  for (const {pk,sk,kind,detail} of items){
+    let run = open.get(pk);
+    if (!run || kind === "inbound"){
+      run = {session:pk, started:sk.slice(0,19).replace("T"," "), status:"Incomplete", ai:0, errors:0, auto:false, decision:null, steps:[]};
+      open.set(pk, run); runs.push(run);
+    }
+    if (kind === "model_call") run.ai++;
+    if (kind === "tool_call"){ run.steps.push(detail.tool); if (detail.output && detail.output.error) run.errors++; }
+    if (kind === "retrieval") run.steps.push("search");
+    if (kind === "auto_approved") run.auto = true;
+    if (kind === "approval_requested") run.status = "Waiting for approval";
+    if (kind === "approval_decision"){ run.decision = detail.approve ? "Approved" : "Rejected"; run.status = run.decision; }
+    if (kind === "response") run.status = run.decision || (run.auto ? "Auto-approved" : "Completed");
+    if (kind === "iteration_limit") run.status = "Needs manual review";
+  }
+  return runs.reverse();
+}
+
+function cell(row, text){ row.appendChild(document.createElement("td")).textContent = text; }
+
+// textContent only: an export holds text that came from vendors.
+function showActivity(records, source){
+  const runs = toRuns(records);
+  const count = f => runs.filter(f).length;
+  const tiles = [
+    ["Requests", runs.length],
+    ["Handled without AI reasoning or reading", runs.length ? Math.round(count(r => !r.ai)/runs.length*100) + "%" : "n/a"],
+    ["Waiting for approval", count(r => r.status === "Waiting for approval")],
+    ["Auto-approved", count(r => r.auto)],
+    ["Approved / rejected", count(r => r.decision === "Approved") + " / " + count(r => r.decision === "Rejected")],
+    ["Tool errors", runs.reduce((a,r) => a + r.errors, 0)]
+  ];
+  $("metrics").replaceChildren(...tiles.map(([label,value]) => {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.textContent = label;
+    tile.appendChild(document.createElement("b")).textContent = value;
+    return tile;
+  }));
+  $("runs").replaceChildren(...runs.slice(0,100).map(r => {
+    const row = document.createElement("tr");
+    [r.started, r.session, r.status, r.ai, r.steps.join(" → ")].forEach(v => cell(row, v));
+    return row;
+  }));
+  $("source").textContent = source + (runs.length > 100 ? " Showing the latest 100." : "");
+}
+
+$("file").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const records = Array.isArray(data) ? data : data.Items;
+    if (!Array.isArray(records)) throw new Error("no records");
+    showActivity(records, "Showing " + file.name + ". This is a snapshot, not a live feed.");
+  } catch {
+    $("source").textContent = "That file could not be read as an audit export.";
+  }
+});
+showActivity(SAMPLE, "SAMPLE DATA from an offline test run with fictional vendors. It is not from your account.");
+</script>
+</body>
+</html>

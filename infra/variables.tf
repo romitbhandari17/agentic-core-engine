@@ -1,0 +1,143 @@
+variable "client_name" {
+  type        = string
+  description = "Short client id; prefixes every resource."
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,19}$", var.client_name))
+    error_message = "Use 2-20 lowercase letters, digits or hyphens, starting with a letter."
+  }
+}
+
+variable "aws_region" {
+  type    = string
+  default = "us-east-1"
+}
+
+variable "network_mode" {
+  type        = string
+  default     = "private"
+  description = "private: agent and connectors run in the VPC with interface endpoints (and NAT for a new VPC). public: AWS-managed networking, much cheaper; Aurora stays in private subnets."
+  validation {
+    condition     = contains(["private", "public"], var.network_mode)
+    error_message = "network_mode must be private or public."
+  }
+}
+
+variable "create_vpc" {
+  type    = bool
+  default = true
+}
+
+variable "vpc_cidr" {
+  type    = string
+  default = "10.40.0.0/16"
+}
+
+variable "enable_nat_gateway" {
+  type        = bool
+  default     = true
+  description = "Greenfield only. The agent needs internet egress to post Slack/Teams cards."
+}
+
+variable "existing_vpc_id" {
+  type    = string
+  default = null
+}
+
+variable "existing_private_subnet_ids" {
+  type    = list(string)
+  default = []
+}
+
+variable "existing_private_route_table_ids" {
+  type        = list(string)
+  default     = []
+  description = "For the S3 and DynamoDB gateway endpoints in an existing VPC."
+}
+
+variable "enabled_packs" {
+  type    = list(string)
+  default = ["ap_reconciliation"]
+}
+
+variable "enabled_mcp_servers" {
+  type    = list(string)
+  default = ["erp_zoho", "email_comms"]
+  validation {
+    condition     = alltrue([for s in var.enabled_mcp_servers : contains(["erp_zoho", "email_comms"], s)])
+    error_message = "Phase 1 ships erp_zoho and email_comms only."
+  }
+}
+
+variable "enable_voice_agent" {
+  type    = bool
+  default = false
+  validation {
+    condition     = !var.enable_voice_agent
+    error_message = "The voice bridge arrives in Phase 3."
+  }
+}
+
+variable "agent_image_uri" {
+  type        = string
+  default     = ""
+  description = "ARM64 agent image in ECR. Leave empty on the first apply, then push and set."
+}
+
+variable "mcp_image_uri" {
+  type        = string
+  default     = ""
+  description = "ARM64 MCP Lambda image in ECR. Leave empty on the first apply."
+}
+
+variable "mock_erp" {
+  type    = bool
+  default = true
+}
+
+variable "primary_model_id" {
+  type        = string
+  default     = ""
+  description = "Overrides the manifest, e.g. with an inference profile id valid in your region."
+}
+
+variable "extraction_model_id" {
+  type    = string
+  default = ""
+}
+
+variable "embedding_model_id" {
+  type    = string
+  default = "amazon.titan-embed-text-v2:0"
+}
+
+variable "aurora_engine_version" {
+  type    = string
+  default = "16.6"
+}
+
+variable "aurora_min_capacity" {
+  type    = number
+  default = 0.5
+}
+
+variable "aurora_max_capacity" {
+  type    = number
+  default = 4
+}
+
+variable "slack_approver_ids" {
+  type        = list(string)
+  default     = []
+  description = "Slack user ids allowed to approve. Empty means anyone who sees the card."
+}
+
+variable "support_principal_arns" {
+  type        = list(string)
+  default     = []
+  description = "Principals allowed to assume a read-only operations role (no data access)."
+}
+
+variable "deletion_protection" {
+  type    = bool
+  default = true
+}

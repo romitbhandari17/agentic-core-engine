@@ -1,0 +1,6 @@
+.git
+.idea
+infra
+tests
+**/__pycache__
+.venv

@@ -1,0 +1,61 @@
+
+Step-by-Step: How to Set This Up From Scratch (Treating Yourself as "Client #1")
+
+Follow these exact 4 steps to deploy to your own AWS account first, and then repeat the exact same process for every future customer.
+
+Step 1: Set Up Your Terraform Enterprise / HCP Terraform Account (5 Mins)
+
+1. Go to app.terraform.io (HCP Terraform—free tier supports up to 500 resources) and create an Organization (e.g., yourcompany-agent-os).
+2. Create a Project called agent-os-deployments.
+3. Create your first Workspace called agent-os-client-self (treating yourself as Client #1) and select CLI-driven or Version Control (GitHub) workflow.
+	• Set Terraform Working Directory to infra.
+
+Step 2: Run the 1-Click Bootstrap in Your AWS Account (3 Mins)
+
+Instead of clicking through 10 IAM screens manually, save the Bootstrap CloudFormation Template (provided in the document below) as bootstrap-tfe-role.yaml.
+1. Log into your AWS Console (as Admin).
+2. Search for CloudFormation -> click Create stack -> With new resources (standard).
+3. Select Upload a template file and upload bootstrap-tfe-role.yaml.
+4. Fill in the 3 simple parameters:
+	• TFEOrganization: yourcompany-agent-os (exact name from Step 1)
+	• ClientName: self (matches your workspace suffix agent-os-self)
+	• TFEHostname: app.terraform.io
+5. Click Next -> check "I acknowledge that AWS CloudFormation might create IAM resources" -> click Submit.
+6. Wait ~60 seconds. Go to the Outputs tab and copy the DeployRoleArn (it looks like arn:aws:iam::123456789012:role/AgentOS-TFE-Deploy-Role).
+
+Step 3: Connect Your TFE Workspace to AWS (2 Mins)
+
+1. Go back to your workspace agent-os-self in HCP Terraform / TFE.
+2. Click Variables -> Add variable -> select Environment variable (NOT Terraform variable) and add these two:
+	• Key: TFC_AWS_PROVIDER_AUTH | Value: true
+	• Key: TFC_AWS_RUN_ROLE_ARN | Value: arn:aws:iam::123456789012:role/AgentOS-TFE-Deploy-Role (pasted from Step 2)
+3. Under Terraform Variables, add:
+	• client_name = "self"
+	• aws_region = "ap-south-1" (Mumbai, or your preferred region)
+
+Step 4: Trigger Your First Deployment
+
+1. Push your infra/ Terraform code to GitHub (or run terraform apply from your terminal).
+2. TFE will automatically ask AWS for a temporary 1-hour credential, assume AgentOS-TFE-Deploy-Role, and build your Aurora pgvector, Bedrock KB, AgentCore, and MCP servers.
+3. When you get Client #2 (acme): You simply email bootstrap-tfe-role.yaml to Acme's AWS admin. They run Steps 2 & 3 with ClientName = acme and email you their DeployRoleArn.
+
+Document to Save in Your Repo: infra/bootstrap/README.md & bootstrap-tfe-role.yaml
+
+Save the CloudFormation file below at infra/bootstrap/bootstrap-tfe-role.yaml. It creates:
+1. The OIDC Identity Provider (app.terraform.io) so no static AWS access keys are ever needed.
+2. The AgentOS-TFE-Deploy-Role locked strictly to your TFE workspace.
+3. Scoped Provisioning Permissions (can create VPC, Aurora, Bedrock, Lambda, ECS, DynamoDB, S3, KMS—but explicitly blocked from reading S3 invoice files or reading Secrets Manager passwords).
+
+
+
+How Onboarding a New Client Works in Practice (Takes ~5 Minutes)
+
+Every workspace points to the exact same GitHub repository and infra/ folder. You never duplicate your Terraform code—you only spin up a new workspace configuration:
+1. Client runs bootstrap-tfe-role.yaml in their AWS account and emails you their DeployRoleArn.
+2. You create a new workspace in TFE named agent-os-<client_name> (e.g., agent-os-acme) inside your agent-os-deployments project, linked to the same Git repo.
+3. You set 4 variables in that workspace:
+	• TFC_AWS_PROVIDER_AUTH = true (Environment Variable)
+	• TFC_AWS_RUN_ROLE_ARN = <Client's DeployRoleArn> (Environment Variable)
+	• client_name = "acme" (Terraform Variable)
+	• aws_region = "ap-south-1" (Terraform Variable)
+4. Click "Queue Plan" -> "Apply" to stand up their entire isolated stack.
