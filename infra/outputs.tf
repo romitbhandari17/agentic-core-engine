@@ -1,3 +1,4 @@
+# Values needed after apply: ids, URLs and repository addresses.
 output "knowledge_base_id" { value = module.bedrock_kb.knowledge_base_id }
 output "data_source_id" { value = module.bedrock_kb.data_source_id }
 output "documents_bucket" { value = module.bedrock_kb.bucket_name }

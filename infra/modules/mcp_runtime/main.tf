@@ -1,3 +1,4 @@
+# Connectors: one ARM64 Lambda per enabled MCP server, registered on the gateway.
 variable "name" { type = string }
 variable "kms_key_arn" { type = string }
 variable "enabled_servers" { type = list(string) }
@@ -9,6 +10,10 @@ variable "idempotency_table" { type = object({ name = string, arn = string }) }
 variable "subnet_ids" { type = list(string) }
 variable "security_group_id" { type = string }
 variable "mock_erp" { type = bool }
+variable "erp_secret_arn" { type = string }
+variable "zoho_organization_id" { type = string }
+variable "zoho_region" { type = string }
+variable "zoho_allow_bill_creation" { type = bool }
 
 locals {
   servers = var.image_uri == "" ? toset([]) : toset(var.enabled_servers)
@@ -43,9 +48,20 @@ resource "aws_iam_role_policy" "server" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem"], Resource = var.idempotency_table.arn },
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"], Resource = var.idempotency_table.arn },
       { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey"], Resource = var.kms_key_arn },
     ]
+  })
+}
+
+# Only the ERP connector may read the ERP credentials.
+resource "aws_iam_role_policy" "erp_secret" {
+  for_each = setintersection(local.servers, ["erp_zoho"])
+  name     = "erp-secret"
+  role     = aws_iam_role.server[each.key].id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = var.erp_secret_arn }]
   })
 }
 
@@ -72,14 +88,22 @@ resource "aws_lambda_function" "server" {
   }
 
   environment {
-    variables = {
-      IDEMPOTENCY_TABLE = var.idempotency_table.name
-      MOCK_ERP          = tostring(var.mock_erp)
-      MOCK_EMAIL        = "true"
-    }
+    variables = merge(
+      {
+        IDEMPOTENCY_TABLE = var.idempotency_table.name
+        MOCK_ERP          = tostring(var.mock_erp)
+        MOCK_EMAIL        = "true"
+      },
+      each.key == "erp_zoho" ? {
+        ZOHO_SECRET_ARN          = var.erp_secret_arn
+        ZOHO_ORGANIZATION_ID     = var.zoho_organization_id
+        ZOHO_REGION              = var.zoho_region
+        ZOHO_ALLOW_BILL_CREATION = tostring(var.zoho_allow_bill_creation)
+      } : {}
+    )
   }
 
-  depends_on = [aws_iam_role_policy_attachment.vpc, aws_iam_role_policy.server]
+  depends_on = [aws_iam_role_policy_attachment.vpc, aws_iam_role_policy.server, aws_iam_role_policy.erp_secret]
 }
 
 resource "aws_iam_role_policy" "gateway_invoke" {

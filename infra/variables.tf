@@ -1,3 +1,4 @@
+# Per-customer inputs, set in environments/*.tfvars or the TFE workspace.
 variable "client_name" {
   type        = string
   description = "Short client id; prefixes every resource."
@@ -92,6 +93,28 @@ variable "mcp_image_uri" {
 variable "mock_erp" {
   type    = bool
   default = true
+}
+
+variable "zoho_organization_id" {
+  type        = string
+  default     = ""
+  description = "Needed when mock_erp is false."
+}
+
+variable "zoho_region" {
+  type        = string
+  default     = "in"
+  description = "Zoho data centre of the account."
+  validation {
+    condition     = contains(["in", "com", "eu", "com.au", "jp"], var.zoho_region)
+    error_message = "zoho_region must be in, com, eu, com.au or jp."
+  }
+}
+
+variable "zoho_allow_bill_creation" {
+  type        = bool
+  default     = false
+  description = "Lets the agent create real bills in Zoho Books. They are not guaranteed to be drafts."
 }
 
 variable "primary_model_id" {

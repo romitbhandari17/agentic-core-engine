@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent OS: AP automation, activity and costs</title>
+<title>Agent OS: configurable AI agent platform</title>
 <style>
 :root{--bg:#f6f6f4;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--bar:#2a78d6}
 @media (prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--bar:#3987e5}}
@@ -27,14 +27,81 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px}
 summary{cursor:pointer;font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;border-bottom:1px solid var(--line)}
+nav button{font:inherit;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:8px 12px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--bar);font-weight:600}
+[role=tabpanel][hidden]{display:none}
+h3{font-size:15px;margin:16px 0 6px}
+.tag{margin:0 4px 2px 0}
+.note{font-size:13px;border-left:3px solid var(--bar);padding-left:10px}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px}
 </style>
 </head>
 <body>
 <main>
-<h1>Agent OS: accounts payable automation</h1>
-<p class="mute">What it does, what it is made of, and what it may cost to run in your AWS account.
-<strong>All costs are estimates in USD (us-east-1), not a quote.</strong> Phase 1 has not yet been deployed or measured.</p>
-
+<h1>Agent OS: configurable AI agent platform</h1>
+<p class="mute">Demonstration view with sample data. Email is mock; the ERP connector runs on sample data, with live Zoho written but not yet tested. The platform has not yet been deployed to AWS or measured.
+<strong>Costs are estimates in USD (us-east-1), not a quote.</strong></p>
+<nav role="tablist" aria-label="Sections"><button role="tab" id="tab-overview" aria-controls="overview" data-tab="overview">Overview</button><button role="tab" id="tab-agents" aria-controls="agents" data-tab="agents">Agents</button><button role="tab" id="tab-connectors" aria-controls="connectors" data-tab="connectors">Connectors (MCP / ERP)</button><button role="tab" id="tab-activity" aria-controls="activity" data-tab="activity">Activity</button><button role="tab" id="tab-approvals" aria-controls="approvals" data-tab="approvals">Approvals</button><button role="tab" id="tab-knowledge" aria-controls="knowledge" data-tab="knowledge">Knowledge</button><button role="tab" id="tab-security" aria-controls="security" data-tab="security">Security &amp; deployment</button><button role="tab" id="tab-costs" aria-controls="costs" data-tab="costs">Costs</button></nav>
+<div role="tabpanel" id="overview" aria-labelledby="tab-overview" hidden>
+<section>
+<h2>One engine, agents defined by configuration</h2>
+<p>Agent OS is an agentic engine. Each agent is a <strong>pack</strong>: a configuration file, prompts and optional business rules.
+The engine supplies the rest: tools, document search, human approval, memory and audit.
+The first pack available is accounts payable (AP) reconciliation.</p>
+<div class="grid" id="counts"></div>
+</section>
+<section>
+<h2>How it fits together</h2>
+<div class="grid">
+  <div class="step"><b>1. Input</b><br>A request arrives with its documents.</div>
+  <div class="step"><b>2. Agent pack</b><br>Decides the steps, tools, documents and limits.</div>
+  <div class="step"><b>3. Engine</b><br>Follows rules first and uses an AI model when rules are not sure.</div>
+  <div class="step"><b>4. Connectors</b><br>Business systems are reached through MCP tool servers.</div>
+  <div class="step"><b>5. Approval</b><br>Risky actions wait for a person.</div>
+  <div class="step"><b>6. Audit</b><br>Each step is recorded.</div>
+</div>
+</section>
+</div>
+<div role="tabpanel" id="agents" aria-labelledby="tab-agents" hidden>
+<div id="packs"></div>
+<section>
+<h2>How the AP agent processes an invoice</h2>
+<p class="mute">Fixed rules run these steps. AI is used only when the rules are not sure.</p>
+<div class="grid">
+  <div class="step"><b>1. Read</b><br>Rules read text invoices in a known layout; a model reads PDFs, images and anything else.</div>
+  <div class="step"><b>2. Look up</b><br>Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched.</div>
+  <div class="step"><b>3. Match</b><br>3-way match of invoice, purchase order and goods receipt.</div>
+  <div class="step"><b>4. Decide</b><br>A clean match up to 10,000 (invoice currency) and within 1% price variance can create a bill automatically.</div>
+  <div class="step"><b>5. Approve</b><br>Otherwise a person approves in Slack before a bill is created or a dispute email is drafted.</div>
+</div>
+</section>
+<section>
+<h2>Creating another agent</h2>
+<p class="mute">The engine code does not change. A new agent is set up like this:</p>
+<div class="scroll"><table><thead><tr><th>You define</th><th>What it controls</th></tr></thead><tbody id="recipe"></tbody></table></div>
+<p class="mute">A system that has no connector yet also needs a new MCP server and a small infrastructure change to enable it.</p>
+</section>
+</div>
+<div role="tabpanel" id="connectors" aria-labelledby="tab-connectors" hidden>
+<section>
+<h2>MCP connectors</h2>
+<p class="mute">MCP (Model Context Protocol) is an open standard for giving agents tools. Each connector is a separate server
+behind AgentCore Gateway, and a pack can use only the tools it lists. The engine sets the tenant on each call, not the AI model.</p>
+</section>
+<div id="servers"></div>
+<section>
+<h2>ERP sample data</h2>
+<p class="note">In sample mode the ERP connector serves this fictional data. Live Zoho (Books and Inventory) is written but not yet tested against a real account.</p>
+<h3>Purchase orders and goods receipts</h3>
+<div class="scroll"><table><thead><tr><th>PO</th><th>Vendor</th><th>Item</th><th>Ordered</th><th>Received</th><th>Unit price (INR)</th></tr></thead><tbody id="erp"></tbody></table></div>
+</section>
+<section>
+<h2>Channels</h2>
+<div class="scroll"><table><thead><tr><th>Channel</th><th>Used for</th><th>What works</th></tr></thead><tbody id="channels"></tbody></table></div>
+</section>
+</div>
+<div role="tabpanel" id="activity" aria-labelledby="tab-activity" hidden>
 <section>
 <h2>Agent activity</h2>
 <p class="mute" id="source" aria-live="polite"></p>
@@ -45,7 +112,50 @@ summary{cursor:pointer;font-weight:600}
 <thead><tr><th>Started (UTC)</th><th>Session</th><th>Status</th><th>AI calls</th><th>Steps</th></tr></thead>
 <tbody id="runs"></tbody></table></div>
 </section>
+</div>
+<div role="tabpanel" id="approvals" aria-labelledby="tab-approvals" hidden>
+<section>
+<h2>Approval requests</h2>
+<p class="mute">Taken from the same records as the Activity tab.</p>
+<div class="scroll"><table><thead><tr><th>Session</th><th>Requested (UTC)</th><th>Decision</th><th>Approver</th><th>Proposed action</th></tr></thead><tbody id="approvals-rows"></tbody></table></div>
+</section>
+<section>
+<h2>Example: what an approver is asked</h2>
+<p class="mute">Illustration using the sample invoice DP-778.</p>
+<pre>Invoice DP-778 from Deccan Packaging LLP does not match PO-1002:
+- price_variance: CARTON-L billed 45.00, PO and rate card 42.00 (+7.14%)
+- short_receipt: CARTON-L billed 500, received 450
+I propose a dispute email.
 
+Action: draft_vendor_dispute_email   [ Approve ]  [ Reject ]</pre>
+<p class="mute">Requests expire after 72 hours. Only one decision is accepted.</p>
+</section>
+</div>
+<div role="tabpanel" id="knowledge" aria-labelledby="tab-knowledge" hidden>
+<section>
+<h2>Documents the agent can search</h2>
+<p class="mute">Each search is limited to your organisation and to the pack's domain. Results are cited.</p>
+<div class="scroll"><table><thead><tr><th>Sample document</th><th>Type</th><th>Domain</th></tr></thead><tbody id="docs"></tbody></table></div>
+<p class="mute">Search: hybrid (meaning and keywords), top 5 results, Bedrock Knowledge Base on Aurora pgvector.
+These are sample files and are not loaded from your account.</p>
+</section>
+</div>
+<div role="tabpanel" id="security" aria-labelledby="tab-security" hidden>
+<section>
+<h2>Controls</h2>
+<div class="scroll"><table><thead><tr><th>Area</th><th>What the platform does</th></tr></thead><tbody id="controls"></tbody></table></div>
+</section>
+<section>
+<h2>Runs in your AWS account or ours</h2>
+<p class="mute">Deployed with Terraform, one workspace per customer.</p>
+<div class="scroll"><table><thead><tr><th>Network mode</th><th>Agent and connectors</th><th>Best for</th></tr></thead><tbody id="modes"></tbody></table></div>
+</section>
+<section>
+<h2>Platform parts</h2>
+<div class="scroll"><table><thead><tr><th>Part</th><th>Service</th></tr></thead><tbody id="stack"></tbody></table></div>
+</section>
+</div>
+<div role="tabpanel" id="costs" aria-labelledby="tab-costs" hidden>
 <section>
 <h2>Estimate your monthly cost</h2>
 <div class="grid">
@@ -63,7 +173,6 @@ summary{cursor:pointer;font-weight:600}
   <div class="tile">Average per invoice<b id="each"></b></div>
 </div>
 </section>
-
 <section>
 <h2>Monthly cost by part</h2>
 <div id="bars"></div>
@@ -71,35 +180,6 @@ summary{cursor:pointer;font-weight:600}
 <div class="scroll"><table><thead><tr><th>Part</th><th>Type</th><th>Basis</th><th class="num">USD / month</th></tr></thead><tbody id="rows"></tbody></table></div>
 </details>
 </section>
-
-<section>
-<h2>How an invoice is processed</h2>
-<p class="mute">Fixed rules run these steps. AI is used only when the rules are not sure.</p>
-<div class="grid">
-  <div class="step"><b>1. Read</b><br>Rules read text invoices in a known layout; a model reads PDFs, images and anything else.</div>
-  <div class="step"><b>2. Look up</b><br>Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched.</div>
-  <div class="step"><b>3. Match</b><br>3-way match of invoice, purchase order and goods receipt.</div>
-  <div class="step"><b>4. Decide</b><br>A clean match up to 10,000 (invoice currency) and within 1% price variance can create a draft bill automatically.</div>
-  <div class="step"><b>5. Approve</b><br>Otherwise a person approves in Slack before a draft bill or dispute email is drafted.</div>
-</div>
-</section>
-
-<section>
-<h2>Parts of the platform</h2>
-<div class="scroll"><table>
-<thead><tr><th>Part</th><th>What it does</th><th>Phase 1 status</th></tr></thead>
-<tbody>
-<tr><td>Agent engine (AgentCore Runtime)</td><td>Runs the workflow</td><td><span class="tag">Built, not deployed</span></td></tr>
-<tr><td>Bedrock models and guardrail</td><td>Reading, reasoning, prompt-attack filtering</td><td><span class="tag">Built, not run on real models</span></td></tr>
-<tr><td>Knowledge Base on Aurora pgvector</td><td>Searches your documents, filtered by tenant and domain</td><td><span class="tag">Built, not deployed</span></td></tr>
-<tr><td>ERP connector (Zoho)</td><td>Purchase orders, receipts, draft bills</td><td><span class="tag">Sample data only</span></td></tr>
-<tr><td>Email connector</td><td>Drafts vendor dispute emails</td><td><span class="tag">Drafts only, sending not connected</span></td></tr>
-<tr><td>Approvals</td><td>Slack approve / reject</td><td><span class="tag">Built; Teams is notify only</span></td></tr>
-<tr><td>Audit trail (DynamoDB)</td><td>Records what was done</td><td><span class="tag">Built, not deployed</span></td></tr>
-<tr><td>Voice calls</td><td>Outbound vendor calls</td><td><span class="tag">Not built</span></td></tr>
-</tbody></table></div>
-</section>
-
 <section>
 <details><summary>Rates and assumptions (edit to match your contract and volumes)</summary>
 <p class="mute">Checked 24 Dec 2026. "Third party" means found in secondary sources; "Unconfirmed" means not found in a current source. Verify all of them on the AWS pricing pages before quoting.</p>
@@ -107,7 +187,140 @@ summary{cursor:pointer;font-weight:600}
 </details>
 <p class="mute">Not included: taxes, AWS support, data transfer and data processing charges, NAT and endpoint traffic, database I/O, HCP Terraform / TFE, Slack and ERP subscriptions, and engineering or support fees. Free tiers are ignored.</p>
 </section>
+</div>
 </main>
+<script>
+// Static copy of what the repository contains. Replace with API responses later; the renderers stay.
+const DATA = {
+  // from packs/<id>/manifest.yaml
+  packs: [{
+    name: "Accounts payable reconciliation", id: "ap_reconciliation", version: "1.0.0",
+    description: "3-way invoice matching against purchase orders, goods receipts and vendor rate cards.",
+    settings: [
+      ["AI model (reasoning and reading)", "Amazon Nova Lite, temperature 0; can be changed per customer"],
+      ["Business rules", "workflow.py runs first; the model is the fallback"],
+      ["Knowledge domain", "ap_contracts"],
+      ["Connectors", "ERP (Zoho), Email"],
+      ["Needs approval", "Create bill, draft dispute email"],
+      ["Automatic without approval", "Bill creation only: clean match, total up to 10,000, price variance up to 1%"],
+      ["Approval channel", "Slack"],
+      ["Step limit per request", "12"]
+    ]
+  }],
+  recipe: [
+    ["Manifest (manifest.yaml)", "Models, knowledge domain, connectors, allowed tools, approval rules and channel"],
+    ["System prompt", "The agent's role and steps"],
+    ["Extraction prompt (optional)", "Which fields to read from attached documents"],
+    ["Business rules (optional)", "Fixed steps that run without AI"],
+    ["Documents", "Policies and reference files for that domain"]
+  ],
+  // from mcp_servers/*/tools.py; the third value says how the AP pack may use the tool
+  servers: [
+    {name: "ERP connector (Zoho)", id: "erp_zoho", status: "Sample data; live Zoho untested", tools: [
+      ["get_purchase_order", "Fetch a purchase order with its lines and terms", "Allowed"],
+      ["get_goods_receipt", "Fetch goods receipt notes for a purchase order", "Allowed"],
+      ["get_vendor", "Fetch vendor master data", "Allowed"],
+      ["match_invoice", "3-way match in code, not by the AI model", "Allowed"],
+      ["create_draft_bill", "Create a vendor bill: a draft on sample data; in Zoho, switched off by default and may not be a draft", "Approval, unless auto-approval rules pass"]
+    ]},
+    {name: "Email connector", id: "email_comms", status: "Mock: nothing is sent", tools: [
+      ["draft_vendor_dispute_email", "Draft a dispute email to a vendor", "Approval"],
+      ["send_approved_email", "Send an approved draft", "Not allowed for the AP agent"]
+    ]}
+  ],
+  // from mcp_servers/erp_zoho/fixtures.json
+  erp: [
+    ["PO-1001", "Bharat Fasteners Pvt Ltd", "M8 hex bolt", 1000, 1000, "4.50"],
+    ["PO-1001", "Bharat Fasteners Pvt Ltd", "M8 hex nut", 1000, 1000, "1.50"],
+    ["PO-1002", "Deccan Packaging LLP", "Large corrugated carton", 500, 450, "42.00"]
+  ],
+  channels: [
+    ["Slack", "Approvals", "Card with Approve / Reject buttons"],
+    ["Microsoft Teams", "Approvals", "Notification only"],
+    ["Approval API", "Approvals", "Approve or reject with AWS IAM sign-in"],
+    ["Runtime API", "Requests in", "Invoice events with attachments, with AWS IAM sign-in"]
+  ],
+  docs: [
+    ["Rate card: Bharat Fasteners Pvt Ltd", "Vendor rate card", "ap_contracts"],
+    ["Rate card: Deccan Packaging LLP", "Vendor rate card", "ap_contracts"],
+    ["Accounts payable approval SOP", "Policy", "ap_contracts"]
+  ],
+  controls: [
+    ["Human approval", "Actions listed by the pack wait for a person"],
+    ["Tenant isolation", "Documents, memory and approvals are separated by tenant"],
+    ["Untrusted documents", "Invoice text is treated as data; a guardrail filters prompt attacks"],
+    ["Audit trail", "Append-only: the agent can add records but not change them"],
+    ["Keys and secrets", "Encryption key and secrets stay in the AWS account that runs it"]
+  ],
+  modes: [
+    ["Private (default)", "Inside a VPC, new or your existing one", "Private connectivity requirements"],
+    ["Public", "AWS-managed networking; database stays in private subnets", "Lower fixed cost"]
+  ],
+  stack: [
+    ["Agent runtime, memory, tool gateway", "Amazon Bedrock AgentCore"],
+    ["Models and guardrail", "Amazon Bedrock"],
+    ["Document search", "Bedrock Knowledge Base, Aurora PostgreSQL pgvector, S3"],
+    ["Approvals, audit, duplicate protection", "DynamoDB"],
+    ["Connectors and approval callbacks", "AWS Lambda, API Gateway"]
+  ]
+};
+
+const make = (tag, text, cls) => {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+};
+const rows = (body, list) => body.replaceChildren(...list.map(values => {
+  const tr = make("tr");
+  values.forEach(v => tr.appendChild(make("td", v)));
+  return tr;
+}));
+const tableOf = (cols, list) => {
+  const wrap = make("div", undefined, "scroll"), t = wrap.appendChild(make("table"));
+  const head = t.appendChild(make("thead")).appendChild(make("tr"));
+  cols.forEach(c => head.appendChild(make("th", c)));
+  rows(t.appendChild(make("tbody")), list);
+  return wrap;
+};
+
+for (const [id, key] of [["recipe","recipe"],["erp","erp"],["channels","channels"],["docs","docs"],["controls","controls"],["modes","modes"],["stack","stack"]])
+  rows(document.getElementById(id), DATA[key]);
+
+for (const p of DATA.packs){
+  const s = document.getElementById("packs").appendChild(make("section"));
+  s.append(make("h2", p.name), make("span", "Pack: " + p.id, "tag"), make("span", "Version " + p.version, "tag"),
+           make("p", p.description), tableOf(["Setting", "Value"], p.settings));
+}
+for (const c of DATA.servers){
+  const s = document.getElementById("servers").appendChild(make("section"));
+  s.append(make("h2", c.name), make("span", "Server: " + c.id, "tag"), make("span", c.status, "tag"),
+           tableOf(["Tool", "What it does", "AP agent access"], c.tools));
+}
+document.getElementById("counts").replaceChildren(...[
+  ["Agent packs", DATA.packs.length],
+  ["MCP connectors", DATA.servers.length],
+  ["Connector tools", DATA.servers.reduce((n, s) => n + s.tools.length, 0)]
+].map(([label, value]) => {
+  const tile = make("div", label, "tile");
+  tile.appendChild(make("b", value));
+  return tile;
+}));
+
+// Tabs: the address hash keeps the open tab on reload.
+const tabs = [...document.querySelectorAll("[role=tab]")];
+function openTab(id){
+  if (!tabs.some(t => t.dataset.tab === id)) id = tabs[0].dataset.tab;
+  for (const t of tabs){
+    const on = t.dataset.tab === id;
+    t.setAttribute("aria-selected", on);
+    document.getElementById(t.dataset.tab).hidden = !on;
+  }
+}
+tabs.forEach(t => t.addEventListener("click", () => { history.replaceState(null, "", "#" + t.dataset.tab); openTab(t.dataset.tab); }));
+addEventListener("hashchange", () => openTab(location.hash.slice(1)));
+openTab(location.hash.slice(1));
+</script>
 <script>
 const R = [
  ["hours","Hours per month",730,"Assumption"],
@@ -210,7 +423,34 @@ function toRuns(records){
 function cell(row, text){ row.appendChild(document.createElement("td")).textContent = text; }
 
 // textContent only: an export holds text that came from vendors.
+function showApprovals(records){
+  const found = new Map();
+  const items = records.map(r => Object.fromEntries(Object.entries(r).map(([k,v]) => [k, plain(v)])))
+    .sort((a,b) => String(a.sk).localeCompare(String(b.sk)));
+  const list = [];
+  for (const {pk, sk, kind, detail} of items){
+    let d = {};
+    try { d = JSON.parse(detail || "{}"); } catch {}
+    if (kind === "approval_requested"){
+      const a = {session:String(pk), at:String(sk).slice(0,19).replace("T"," "), decision:"Waiting", approver:"Not recorded",
+                 actions:(d.card?.actions || []).map(x => x.tool_name).join(", ") || "Not recorded"};
+      found.set(pk, a); list.push(a);
+    }
+    if (kind === "approval_decision" && found.has(pk)){
+      found.get(pk).decision = d.approve ? "Approved" : "Rejected";
+      found.get(pk).approver = d.approver_id || "Not recorded";
+    }
+  }
+  // Approver and action are shown only if the records hold them.
+  const cols = [["Session","session"],["Requested (UTC)","at"],["Decision","decision"],["Approver","approver"],["Proposed action","actions"]]
+    .filter(([,key]) => list.some(a => a[key] !== "Not recorded"));
+  const body = $("approvals-rows");
+  body.parentNode.tHead.rows[0].replaceChildren(...cols.map(([label]) => make("th", label)));
+  rows(body, list.reverse().slice(0,100).map(a => cols.map(([,key]) => a[key])));
+}
+
 function showActivity(records, source){
+  showApprovals(records);
   const runs = toRuns(records);
   const count = f => runs.filter(f).length;
   const tiles = [

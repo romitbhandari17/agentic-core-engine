@@ -1,15 +1,19 @@
+# Accounts payable agent. The engine reads this file; no code change is needed to adjust it.
 use_case_id: "ap_reconciliation"
 version: "1.0.0"
 description: "3-way invoice matching against POs, GRNs, and vendor rate cards"
+# Models used when rules cannot decide or read a document.
 model:
   primary_model_id: "amazon.nova-lite-v1:0"
   extraction_model_id: "amazon.nova-lite-v1:0"
   temperature: 0.0
+# Documents the agent may search.
 rag:
   knowledge_base_id_env: "BEDROCK_KB_ID"
   domain_filter: "ap_contracts"
   top_k: 5
   search_type: "HYBRID"
+# Connectors, and the only tools the agent may call on each.
 mcp_servers:
   - name: "erp_zoho"
     allowed_tools: ["get_purchase_order", "get_goods_receipt", "get_vendor", "match_invoice", "create_draft_bill"]
@@ -17,6 +21,7 @@ mcp_servers:
     allowed_tools: ["draft_vendor_dispute_email"]
   - name: "voice_outbound"        # Phase 3; skipped until the server exists
     allowed_tools: ["trigger_outbound_call"]
+# Actions that need a person.
 guardrails:
   bedrock_guardrail_id_env: "BEDROCK_GUARDRAIL_ID"
   require_human_approval_for_tools:
@@ -31,6 +36,7 @@ guardrails:
     require_true: ["clean_match"]
     max_amount: 10000
     max_price_variance_pct: 1.0
+# Where approval requests go.
 hitl_channel:
   type: "slack"
   destination_env: "FINANCE_APPROVAL_WEBHOOK"

@@ -1,3 +1,4 @@
+# Terraform and provider versions.
 terraform {
   required_version = ">= 1.8"
   # No backend or cloud block: the TFE workspace injects remote state.

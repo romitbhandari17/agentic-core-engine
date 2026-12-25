@@ -1,3 +1,4 @@
+# Agent runtime and what it depends on. Runtime and approval API exist only once an image is set.
 variable "name" { type = string }
 variable "client_name" { type = string }
 variable "region" { type = string }
@@ -39,12 +40,14 @@ resource "aws_ecr_repository" "agent" {
   image_scanning_configuration { scan_on_push = true }
 }
 
+# Conversation memory.
 resource "aws_bedrockagentcore_memory" "this" {
   name                  = local.agent_name
   event_expiry_duration = 30
   encryption_key_arn    = var.kms_key_arn
 }
 
+# Prompt-attack filter.
 resource "aws_bedrock_guardrail" "this" {
   name                      = var.name
   blocked_input_messaging   = "This request was blocked by policy."
@@ -77,6 +80,7 @@ resource "aws_iam_role_policy" "gateway_kms" {
   })
 }
 
+# MCP gateway the agent calls tools through.
 resource "aws_bedrockagentcore_gateway" "this" {
   name            = var.name
   role_arn        = aws_iam_role.gateway.arn
@@ -85,6 +89,7 @@ resource "aws_bedrockagentcore_gateway" "this" {
   kms_key_arn     = var.kms_key_arn
 }
 
+# Least-privilege role for the agent.
 resource "aws_iam_role" "runtime" {
   name               = "${var.name}-runtime"
   assume_role_policy = local.assume_agentcore
@@ -120,6 +125,7 @@ resource "aws_iam_role_policy" "runtime" {
   })
 }
 
+# The engine container.
 resource "aws_bedrockagentcore_agent_runtime" "this" {
   count              = local.deploy ? 1 : 0
   agent_runtime_name = local.agent_name

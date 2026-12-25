@@ -17,6 +17,7 @@ import boto3
 from botocore.config import Config
 
 
+# Reject forged or replayed Slack requests.
 def verify_slack(secret: str, timestamp: str, body: str, signature: str, now: float | None = None) -> bool:
     if not secret or not timestamp.isdigit() or abs((now or time.time()) - int(timestamp)) > 300:
         return False
@@ -41,6 +42,7 @@ def _queue(context: Any, job: dict[str, Any]) -> None:
     )
 
 
+# Resume the agent and post the outcome back to Slack.
 def _run(job: dict[str, Any]) -> None:
     response_url = job.pop("response_url", None)
     session = "resume-" + hashlib.sha256(job["approval_id"].encode()).hexdigest()
@@ -64,6 +66,7 @@ def _run(job: dict[str, Any]) -> None:
         urllib.request.urlopen(request, timeout=10).close()
 
 
+# Entry point: Slack button, IAM approve route, or the queued job.
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any] | None:
     # API Gateway requests always carry requestContext; only a direct self-invoke has a bare job.
     if "job" in event and "requestContext" not in event:

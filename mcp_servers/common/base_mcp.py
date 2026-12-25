@@ -8,12 +8,14 @@ from typing import Any, Callable
 from pydantic import BaseModel, ConfigDict, Field
 
 
+# Base input for every tool; rejects unknown fields.
 class ToolInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tenant_id: str = Field(min_length=1, description="Set by the platform")
 
 
+# One tool: name, description, input model and handler.
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -48,6 +50,7 @@ class Tool:
         return schema
 
 
+# A connector: its tools, served locally, as a Lambda, or as an MCP server.
 class ToolSet:
     def __init__(self, name: str, tools: list[Tool]) -> None:
         self.name = name

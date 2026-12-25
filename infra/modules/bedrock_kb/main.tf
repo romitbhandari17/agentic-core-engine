@@ -1,3 +1,4 @@
+# Encrypted document bucket, Knowledge Base and its S3 data source.
 variable "name" { type = string }
 variable "region" { type = string }
 variable "kms_key_arn" { type = string }

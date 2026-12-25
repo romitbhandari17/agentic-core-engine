@@ -10,6 +10,7 @@ from pydantic import BaseModel
 SEPARATOR = "___"  # AgentCore Gateway names tools "<target>___<tool>"
 
 
+# One tool as the engine sees it, wherever it is hosted.
 class ToolSpec(BaseModel):
     server_name: str
     name: str
@@ -17,6 +18,7 @@ class ToolSpec(BaseModel):
     input_schema: dict[str, Any]
 
 
+# Interface both registries implement.
 class ToolRegistry(Protocol):
     def list_tools(self) -> list[ToolSpec]: ...
     def call(self, server_name: str, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...

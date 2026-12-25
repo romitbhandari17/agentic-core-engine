@@ -25,6 +25,7 @@ DOCUMENT_FORMATS = {".pdf": "pdf", ".txt": "txt", ".md": "md", ".csv": "csv", ".
 IMAGE_FORMATS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}
 
 
+# What a caller gets back from an event or an approval decision.
 class RunResult(BaseModel):
     status: Literal["completed", "pending_approval", "rejected", "duplicate"]
     text: str = ""
@@ -32,6 +33,7 @@ class RunResult(BaseModel):
     citations: list[str] = []
 
 
+# Runs any pack: build the prompt, call rules or model, run tools, pause for approval.
 class Orchestrator:
     def __init__(
         self,
@@ -60,6 +62,7 @@ class Orchestrator:
 
     # ---- entry points -------------------------------------------------
 
+    # New inbound event. Claimed by event_id first, so a repeat is not processed twice.
     def handle_event(self, event: UniversalInboundEvent) -> RunResult:
         if not event.tenant_id:
             raise SecurityError("tenant_id is required")
@@ -77,6 +80,7 @@ class Orchestrator:
         self._idempotency.transition(key, "PROCESSING", {"status": "DONE", "result": result.model_dump_json()})
         return result
 
+    # Continue a paused run after a person approves or rejects.
     def resume(self, *, approval_id: str, tenant_id: str, approve: bool, approver_id: str) -> RunResult:
         card, state = self._hitl.claim(
             approval_id=approval_id, tenant_id=tenant_id, approve=approve, approver_id=approver_id
@@ -115,6 +119,7 @@ class Orchestrator:
 
     # ---- internals ----------------------------------------------------
 
+    # Read attachments and earlier turns, then start the agent loop.
     def _process(self, event: UniversalInboundEvent) -> RunResult:
         pack = self._load_pack(event.use_case_id)
         self._audit.record(
@@ -147,6 +152,7 @@ class Orchestrator:
         self._memory.append(event.tenant_id, event.session_id, [("user", text), ("assistant", result.text)])
         return result
 
+    # Turn an attachment into text: pack rules first, the extraction model otherwise.
     def _extract(self, pack: Pack, tenant_id: str, session_id: str, uri: str) -> str:
         match = re.fullmatch(r"s3://([^/]+)/(.+)", uri)
         if not match or match[1] != self._bucket or not match[2].startswith(f"{tenant_id}/"):
@@ -176,6 +182,7 @@ class Orchestrator:
             raise ValueError("extraction was truncated")
         return "".join(part.get("text", "") for part in response["output"]["message"]["content"])
 
+    # Only the tools the pack allows, plus the built-in knowledge base search.
     def _tools(self, pack: Pack) -> dict[str, ToolSpec]:
         allowed = {server.name: set(server.allowed_tools) for server in pack.manifest.mcp_servers}
         tools = {
@@ -209,6 +216,7 @@ class Orchestrator:
             }
         }
 
+    # Run one tool and audit it. Errors go back to the model, not up the stack.
     def _invoke_tool(self, tenant_id: str, session_id: str, call: PendingToolCall) -> dict[str, Any]:
         try:
             output = self._registry.call(call.server_name, call.tool_name, call.arguments)
@@ -220,6 +228,7 @@ class Orchestrator:
         )
         return output
 
+    # Knowledge base search, always limited to this tenant and the pack's domain.
     def _search(self, pack: Pack, tenant_id: str, session_id: str, query: str, citations: list[str]) -> dict[str, Any]:
         rag = pack.manifest.rag
         hits = self._rag.retrieve(
@@ -234,6 +243,7 @@ class Orchestrator:
         )
         return {"results": [h.model_dump() for h in hits]}
 
+    # The agent loop: ask for the next step, run or hold its tools, repeat.
     def _loop(
         self,
         pack: Pack,

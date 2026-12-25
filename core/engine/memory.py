@@ -4,11 +4,13 @@ from datetime import datetime, timezone
 from typing import Any, Protocol
 
 
+# Interface for conversation memory.
 class Memory(Protocol):
     def load(self, tenant_id: str, session_id: str) -> list[tuple[str, str]]: ...
     def append(self, tenant_id: str, session_id: str, turns: list[tuple[str, str]]) -> None: ...
 
 
+# For tests and local runs.
 class InMemoryMemory:
     def __init__(self) -> None:
         self._turns: dict[tuple[str, str], list[tuple[str, str]]] = {}
@@ -20,6 +22,7 @@ class InMemoryMemory:
         self._turns.setdefault((tenant_id, session_id), []).extend(turns)
 
 
+# AWS implementation; actorId is the tenant, so sessions never cross tenants.
 class AgentCoreMemory:
     def __init__(self, client: Any, memory_id: str) -> None:
         self._client = client  # boto3 "bedrock-agentcore"

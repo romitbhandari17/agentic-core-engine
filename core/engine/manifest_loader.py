@@ -13,6 +13,7 @@ from core.schemas.manifest import UseCaseManifest
 DEFAULT_PACKS_DIR = Path(__file__).resolve().parents[2] / "packs"
 
 
+# A loaded use case: validated manifest, prompts and optional rules module.
 @dataclass(frozen=True)
 class Pack:
     manifest: UseCaseManifest
@@ -21,6 +22,7 @@ class Pack:
     workflow: ModuleType | None = None
 
 
+# Read packs/<id>/, validate it and apply per-deployment model overrides.
 def load_pack(use_case_id: str, packs_dir: Path | str | None = None) -> Pack:
     if not re.match(IDENTIFIER, use_case_id):
         raise ValueError(f"invalid use_case_id: {use_case_id!r}")

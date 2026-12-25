@@ -1,3 +1,4 @@
+# Aurora Serverless v2 (vectors) and the approvals, audit and idempotency tables.
 variable "name" { type = string }
 variable "client_name" { type = string }
 variable "kms_key_arn" { type = string }

@@ -22,6 +22,7 @@ def _details(card: UniversalApprovalCard) -> str:
     return "\n".join(lines)
 
 
+# Slack card with Approve and Reject buttons.
 def render_slack(card: UniversalApprovalCard) -> dict[str, Any]:
     text = _details(card)
     header = f"Approval required: {card.use_case_id} ({card.tenant_id})"
@@ -48,6 +49,7 @@ def render_slack(card: UniversalApprovalCard) -> dict[str, Any]:
                                        *sections, buttons]}
 
 
+# Teams card (notification only, no buttons).
 def render_teams(card: UniversalApprovalCard) -> dict[str, Any]:
     body = [
         {"type": "TextBlock", "weight": "Bolder", "text": f"Approval required: {card.approval_id}"},

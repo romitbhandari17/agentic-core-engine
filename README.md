@@ -39,9 +39,25 @@ See `infra/bootstrap/README.md` first. Deployment takes two applies, because ima
         "actor_id": "ops@acme.example", "text_content": "Reconcile this invoice.",
         "attachments": ["s3://<documents_bucket>/acme/inbound/invoice_DP-778.txt"]}}
 
+## Connect Zoho
+
+Needs Zoho Books (orders, vendors, bills) and Zoho Inventory (goods receipts) in one organization.
+
+1. In the Zoho API console create a Self Client and get a refresh token with these scopes:
+   `ZohoBooks.purchaseorders.READ,ZohoBooks.contacts.READ,ZohoBooks.settings.READ,ZohoBooks.bills.READ,ZohoBooks.bills.CREATE,ZohoInventory.purchaseorders.READ`
+2. In the client's tfvars set `mock_erp = false`, `zoho_organization_id` and `zoho_region`, then apply.
+3. Set the `/<client>/erp/credentials` secret to
+   `{"client_id": "...", "client_secret": "...", "refresh_token": "..."}`.
+4. Test the reads first. Then set `zoho_allow_bill_creation = true` to let the agent create bills.
+   Zoho documents no draft option in its bill API, so check what status a test bill gets.
+
+Data the account needs: a SKU on every item, GSTIN and a contact email on each vendor, and agreed freight
+in a purchase order custom field labelled `Freight`. Orders with discounts or tax-inclusive prices are
+refused. In private network mode the connector needs internet egress (NAT).
+
 ## Not in Phase 1
 
-- Live Zoho and live email sending (both are mock only).
+- Live email sending (mock only). Live Zoho is written but not yet run against a real account.
 - SES receipt wiring: `core/channels/email_adapter.py` normalizes messages, but nothing calls it yet.
 - Textract / Step Functions ingestion (invoices are read directly by the extraction model).
 - Teams button callbacks (Teams cards are notification only; approve through the IAM API).

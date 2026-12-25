@@ -162,3 +162,33 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   reports, Terraform, secrets and logs.
 - Consequences: XML is ignored only for IDE folders and test reports, not every `*.xml`.
   `*.tfvars` and `.terraform.lock.hcl` stay tracked.
+
+## ADR-019: Code comments and tabbed platform dashboard
+- Date: 2026-12-25
+- Status: Proposed
+- Context: Prospects should see that this is a configurable agent engine, with AP as the first pack, and
+  the code needs to be easier to follow.
+- Change: Added brief comments to Python, Terraform, Dockerfiles and the AP manifest. Rebuilt
+  `ui/index.html` with tabs: overview, agents, connectors, activity, approvals, knowledge, security and
+  costs. Extends ADR-016.
+- Consequences: No behaviour change. Pack, connector and ERP details in the dashboard are a static copy
+  (`DATA` in `ui/index.html`) and must be updated by hand until an API provides them. Prompt files have no
+  comments because their whole text is sent to the model. JSON files cannot hold comments.
+
+## ADR-020: Live Zoho connector
+- Date: 2026-12-25
+- Status: Proposed
+- Context: The AP pack needs real purchase orders, goods receipts, vendors and bills.
+- Change: Added `mcp_servers/erp_zoho/zoho.py` (Books, plus Inventory for receipts), used when
+  `MOCK_ERP=false`. Keys come from the `erp` secret; organization id, region and the bill switch from
+  tfvars. The ERP Lambda can read that secret. Idempotency records can be replaced and released.
+- Consequences: Written from Zoho's API reference and tested only against a fake. Bill creation is off by
+  default because Zoho documents no draft option. Matching does not subtract quantities already billed on
+  a purchase order.
+
+## ADR-021: Dashboard text for the Zoho connector
+- Date: 2026-12-25
+- Status: Proposed
+- Context: The dashboard still said live Zoho was not connected and promised draft bills.
+- Change: Updated the ERP status and bill wording in `ui/index.html`. Follows ADR-020.
+- Consequences: Text only. Update again after the first test against a real Zoho account.

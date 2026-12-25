@@ -38,12 +38,14 @@ def is_auto_approved(
     return False
 
 
+# Human-in-the-loop: save the paused run, notify, let exactly one decision win.
 class HitlManager:
     def __init__(self, store: Store, notifier: Notifier, ttl_hours: int = 72) -> None:
         self._store = store
         self._notifier = notifier
         self._ttl = timedelta(hours=ttl_hours)
 
+    # Store the run as PENDING and send the approval card.
     def pause(
         self,
         *,
@@ -85,6 +87,7 @@ class HitlManager:
         self._notifier(card, channel_type, destination_env)
         return card
 
+    # Take ownership of a pending approval (checks tenant, status and expiry).
     def claim(
         self, *, approval_id: str, tenant_id: str, approve: bool, approver_id: str
     ) -> tuple[UniversalApprovalCard, dict[str, Any]]:
@@ -99,6 +102,7 @@ class HitlManager:
             raise ApprovalError("approval already decided or expired")
         return UniversalApprovalCard.model_validate_json(item["card"]), json.loads(item["state"])
 
+    # Record how an approved run ended.
     def finish(self, approval_id: str, status: str) -> None:
         item = self._store.get(approval_id)
         if item and item["status"] == "EXECUTING":

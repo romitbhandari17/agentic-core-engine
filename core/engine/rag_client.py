@@ -5,12 +5,14 @@ from pydantic import BaseModel
 from core.engine.errors import SecurityError
 
 
+# A retrieved chunk and where it came from.
 class Citation(BaseModel):
     source: str
     text: str
     score: float = 0.0
 
 
+# Refuses to build a query without both tenant and domain.
 def build_retrieval_filter(tenant_id: str, domain: str) -> dict[str, Any]:
     if not tenant_id or not tenant_id.strip():
         raise SecurityError("retrieval without tenant_id is forbidden")
@@ -24,6 +26,7 @@ def build_retrieval_filter(tenant_id: str, domain: str) -> dict[str, Any]:
     }
 
 
+# Bedrock Knowledge Base retrieval.
 class RagClient:
     def __init__(self, client: Any) -> None:
         self._client = client  # boto3 "bedrock-agent-runtime"

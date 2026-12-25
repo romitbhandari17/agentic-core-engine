@@ -20,6 +20,7 @@ from core.engine.stores import DynamoStore
 from core.schemas.event import UniversalInboundEvent
 
 
+# Wire the AWS clients once per container.
 @lru_cache(maxsize=1)
 def build_orchestrator() -> Orchestrator:
     region = os.environ["AWS_REGION"]
@@ -44,6 +45,7 @@ def build_orchestrator() -> Orchestrator:
     )
 
 
+# Route a payload: new event, or resume after approval.
 def dispatch(payload: dict[str, Any], orchestrator: Orchestrator) -> dict[str, Any]:
     action = payload.get("action", "event")
     if action == "event":
@@ -64,6 +66,7 @@ def dispatch(payload: dict[str, Any], orchestrator: Orchestrator) -> dict[str, A
     return result.model_dump()
 
 
+# HTTP layer: /ping and /invocations.
 class Handler(BaseHTTPRequestHandler):
     def _reply(self, status: int, body: dict[str, Any]) -> None:
         data = json.dumps(body).encode()

@@ -1,3 +1,4 @@
+# Errors the runtime maps to HTTP status codes.
 class SecurityError(Exception):
     """A tenant-isolation or authorization rule would be violated."""
 

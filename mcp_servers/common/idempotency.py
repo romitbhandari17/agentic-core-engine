@@ -26,5 +26,32 @@ def once(key: str, record: dict[str, Any]) -> tuple[dict[str, Any], bool]:
         return json.loads(item["record"]), False
 
 
+def _table() -> Any:
+    name = os.getenv("IDEMPOTENCY_TABLE")
+    if not name:
+        return None
+    import boto3
+
+    return boto3.resource("dynamodb").Table(name)
+
+
+def save(key: str, record: dict[str, Any]) -> None:
+    """Replace the record under a key this caller claimed."""
+    table = _table()
+    if table is None:
+        _memory[key] = record
+    else:
+        table.put_item(Item={"pk": key, "record": json.dumps(record)})
+
+
+def release(key: str) -> None:
+    """Drop a claim whose write failed, so it can be retried."""
+    table = _table()
+    if table is None:
+        _memory.pop(key, None)
+    else:
+        table.delete_item(Key={"pk": key})
+
+
 def reset() -> None:
     _memory.clear()

@@ -48,6 +48,7 @@ def parse_document(text: str) -> str | None:
                        "freight": _num(freight or "0"), "tax_amount": round(tax, 2), "total_amount": _num(total)})
 
 
+# Validate extracted JSON; None if anything needed is missing.
 def _invoice(extracted: str) -> dict[str, Any] | None:
     try:
         data = json.loads(re.sub(r"^```(?:json)?|```$", "", extracted.strip()).strip())
@@ -93,6 +94,7 @@ def _say(text: str) -> dict[str, Any]:
     return {"stopReason": "end_turn", "output": {"message": {"role": "assistant", "content": [{"text": text}]}}}
 
 
+# Decide the next tool call by rules; None hands over to the model.
 def next_step(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
     # The current turn starts at the last user message that carries text rather than tool results.
     start = next((i for i in range(len(messages) - 1, -1, -1)

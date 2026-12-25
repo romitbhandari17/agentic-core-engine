@@ -8,6 +8,7 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
 
+# Which models a pack uses, and its step limit.
 class ModelConfig(Strict):
     primary_model_id: str
     extraction_model_id: str
@@ -16,6 +17,7 @@ class ModelConfig(Strict):
     max_iterations: int = Field(12, ge=1, le=50)
 
 
+# Which documents the agent may search.
 class RagConfig(Strict):
     knowledge_base_id_env: str
     domain_filter: str = Field(min_length=1)
@@ -23,6 +25,7 @@ class RagConfig(Strict):
     search_type: Literal["HYBRID", "SEMANTIC"] = "HYBRID"
 
 
+# A connector and the tools this pack may call on it.
 class McpServerRef(Strict):
     name: str
     allowed_tools: list[str]
@@ -41,17 +44,20 @@ class AutoApproveRules(Strict):
     variance_field: str = "max_price_variance_pct"
 
 
+# Which tools need a person, and when that may be skipped.
 class Guardrails(Strict):
     bedrock_guardrail_id_env: str | None = None
     require_human_approval_for_tools: list[str]
     auto_approve_rules: AutoApproveRules | None = None
 
 
+# Where approval cards are sent.
 class HitlChannel(Strict):
     type: Literal["slack", "teams"]
     destination_env: str
 
 
+# Schema of manifest.yaml: everything that makes one agent different from another.
 class UseCaseManifest(Strict):
     use_case_id: str
     version: str

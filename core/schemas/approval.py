@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import BaseModel
 
 
+# A tool call held until someone approves it.
 class PendingToolCall(BaseModel):
     tool_use_id: str
     tool_name: str
@@ -11,6 +12,7 @@ class PendingToolCall(BaseModel):
     arguments: dict[str, Any]
 
 
+# Channel-neutral approval request, rendered for Slack or Teams.
 class UniversalApprovalCard(BaseModel):
     approval_id: str
     tenant_id: str

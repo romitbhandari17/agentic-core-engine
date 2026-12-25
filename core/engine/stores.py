@@ -5,6 +5,7 @@ import time
 from typing import Any, Protocol
 
 
+# Interface: create once, and change status only from an expected value.
 class Store(Protocol):
     def create(self, key: str, item: dict[str, Any]) -> bool: ...
     def get(self, key: str) -> dict[str, Any] | None: ...
@@ -12,6 +13,7 @@ class Store(Protocol):
     def delete(self, key: str) -> None: ...
 
 
+# For tests and local runs.
 class InMemoryStore:
     def __init__(self) -> None:
         self.items: dict[str, dict[str, Any]] = {}
@@ -36,6 +38,7 @@ class InMemoryStore:
         self.items.pop(key, None)
 
 
+# DynamoDB implementation using conditional writes.
 class DynamoStore:
     def __init__(self, table: Any, key_name: str) -> None:
         self._table = table

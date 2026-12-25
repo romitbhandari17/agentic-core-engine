@@ -1,3 +1,4 @@
+# Creates a VPC or uses the customer's; endpoints and NAT only in private mode.
 variable "name" { type = string }
 variable "region" { type = string }
 variable "network_mode" { type = string }

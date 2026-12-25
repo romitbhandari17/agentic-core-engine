@@ -17,6 +17,7 @@ structlog.configure(
 log = structlog.get_logger("agent-os")
 
 
+# One record per step, keyed tenant#session, to DynamoDB (or memory in tests) and logs.
 class AuditLogger:
     def __init__(self, table: Any = None) -> None:
         self._table = table  # boto3 DynamoDB Table; IAM grants PutItem only

@@ -1,3 +1,4 @@
+# Root module: one deployment per customer, wiring the modules below.
 locals {
   name = "agent-os-${var.client_name}" # IAM roles must match the bootstrap's agent-os-* scope
 }
@@ -15,8 +16,9 @@ resource "aws_kms_alias" "main" {
 
 # Empty placeholders. The customer's admin sets the values in their own console.
 resource "aws_secretsmanager_secret" "erp" {
-  name       = "/${var.client_name}/erp/credentials"
-  kms_key_id = aws_kms_key.main.arn
+  name        = "/${var.client_name}/erp/credentials"
+  description = "JSON: {\"client_id\": \"\", \"client_secret\": \"\", \"refresh_token\": \"\"}"
+  kms_key_id  = aws_kms_key.main.arn
 }
 
 resource "aws_secretsmanager_secret" "slack" {
@@ -25,6 +27,7 @@ resource "aws_secretsmanager_secret" "slack" {
   kms_key_id  = aws_kms_key.main.arn
 }
 
+# VPC and endpoints.
 module "network" {
   source                           = "./modules/network"
   network_mode                     = var.network_mode
@@ -38,6 +41,7 @@ module "network" {
   existing_private_route_table_ids = var.existing_private_route_table_ids
 }
 
+# Aurora pgvector and DynamoDB tables.
 module "database" {
   source              = "./modules/database"
   name                = local.name
@@ -51,6 +55,7 @@ module "database" {
   deletion_protection = var.deletion_protection
 }
 
+# Document bucket and Knowledge Base.
 module "bedrock_kb" {
   source             = "./modules/bedrock_kb"
   name               = local.name
@@ -63,6 +68,7 @@ module "bedrock_kb" {
   db_secret_arn      = module.database.bedrock_user_secret_arn
 }
 
+# Agent runtime, memory, guardrail, gateway, approval API.
 module "agentcore" {
   source              = "./modules/agentcore"
   network_mode        = var.network_mode
@@ -84,6 +90,7 @@ module "agentcore" {
   enabled_packs       = var.enabled_packs
 }
 
+# One Lambda and gateway target per enabled connector.
 module "mcp_runtime" {
   source            = "./modules/mcp_runtime"
   network_mode      = var.network_mode
@@ -97,8 +104,14 @@ module "mcp_runtime" {
   subnet_ids        = module.network.private_subnet_ids
   security_group_id = module.network.app_security_group_id
   mock_erp          = var.mock_erp
+
+  erp_secret_arn           = aws_secretsmanager_secret.erp.arn
+  zoho_organization_id     = var.zoho_organization_id
+  zoho_region              = var.zoho_region
+  zoho_allow_bill_creation = var.zoho_allow_bill_creation
 }
 
+# Optional support role.
 module "byoc_iam" {
   source         = "./modules/byoc_iam"
   name           = local.name
