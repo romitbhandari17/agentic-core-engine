@@ -5,51 +5,81 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent OS: configurable AI agent platform</title>
 <style>
-:root{--bg:#f6f6f4;--card:#fcfcfb;--ink:#0b0b0b;--mute:#52514e;--line:#e1e0d9;--bar:#2a78d6}
-@media (prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#fff;--mute:#c3c2b7;--line:#2c2c2a;--bar:#3987e5}}
+:root{--bg:#f4f5f8;--card:#fff;--soft:#f7f8fb;--ink:#191919;--mute:#5c5f66;--line:#e3e5eb;--brand:#257de0;--usage:#f47230;
+  --good:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0f12;--card:#191919;--soft:#202124;--ink:#efefef;--mute:#a7a9af;--line:#2f3034;--brand:#338ced;--usage:#e76624;--shadow:none}}
+:root{--accent:var(--brand)}
+:root[data-pack=customer_support]{--accent:#6a4ce2}
+@media (prefers-color-scheme:dark){:root[data-pack=customer_support]{--accent:#9887ef}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:24px 16px}
-h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,#10233f,#1d4f91 60%,#4b3aa8);color:#fff;padding:28px 16px}
+header>div,main{max-width:1040px;margin:0 auto}
+header h1{font-size:28px;margin:0 0 6px;letter-spacing:-.01em}header p{margin:0;max-width:760px;color:#dbe4f5}header strong{color:#fff}
+main{padding:0 16px 40px}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 6px}
 .mute{color:var(--mute)}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:16px;box-shadow:var(--shadow)}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.tile,.step{border:1px solid var(--line);border-radius:8px;padding:12px}
-.tile b{display:block;font-size:28px}
+.tile,.step{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--soft)}
+.tile b{display:block;font-size:28px;line-height:1.25;margin-top:4px}
+.step{border-top:3px solid var(--accent)}
+.card{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:16px;background:var(--soft)}
+.card h3{margin:0 0 4px}
+button.go,.switch button{font:inherit;cursor:pointer;border-radius:99px;padding:6px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.switch button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){.switch button[aria-pressed=true]{color:#0b0b0b}}
+.banner{border:1px dashed var(--accent);border-radius:10px;padding:10px 14px;margin-top:12px;background:var(--card)}
 label{display:block;font-size:13px;color:var(--mute)}
-input,select{width:100%;padding:6px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
-.row{display:grid;grid-template-columns:minmax(110px,230px) 1fr 80px;gap:10px;align-items:center;padding:3px 0}
-.row:hover{background:var(--bg)}
-.fill{height:14px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+input,select{width:100%;padding:8px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}
+.row{display:grid;grid-template-columns:minmax(110px,230px) 1fr 80px;gap:10px;align-items:center;padding:4px 6px;border-radius:6px}
+.row:hover{background:var(--soft)}
+.fill{height:14px;background:var(--brand);border-radius:0 4px 4px 0;min-width:2px}
+.fill.Usage,.key.Usage{background:var(--usage)}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--brand);margin:0 6px 0 14px}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:hover{background:var(--soft)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;margin:0 6px 2px 0;background:var(--card);white-space:nowrap}
+.pill{display:inline-block;font-size:12px;border-radius:99px;padding:1px 10px;white-space:nowrap;background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.good{--c:var(--good)}.warn{--c:var(--warn)}.bad{--c:var(--bad)}.info{--c:var(--brand)}
 summary{cursor:pointer;font-weight:600}
-nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;border-bottom:1px solid var(--line)}
-nav button{font:inherit;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:8px 12px;cursor:pointer}
-nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--bar);font-weight:600}
-[role=tabpanel][hidden]{display:none}
-h3{font-size:15px;margin:16px 0 6px}
-.tag{margin:0 4px 2px 0}
-.note{font-size:13px;border-left:3px solid var(--bar);padding-left:10px}
-pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;position:sticky;top:8px;z-index:2;box-shadow:var(--shadow)}
+nav button{font:inherit;background:none;border:0;border-radius:8px;color:var(--mute);padding:7px 12px;cursor:pointer}
+nav button:hover{background:var(--soft);color:var(--ink)}
+nav button[aria-selected=true]{background:var(--brand);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+[hidden]{display:none!important}
+.banner.off{display:none}
+.note{font-size:13px;border-left:3px solid var(--accent);padding-left:10px}
+pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px}
 </style>
 </head>
 <body>
-<main>
-<h1>Agent OS: configurable AI agent platform</h1>
-<p class="mute">Demonstration view with sample data. Email is mock; the ERP connector runs on sample data, with live Zoho written but not yet tested. The platform has not yet been deployed to AWS or measured.
+<header><div>
+<h1>Cloudineer Agent OS: Configurable AI agent platform</h1>
+<p>One engine, many agentic workflows. Demonstration view with sample data.
 <strong>Costs are estimates in USD (us-east-1), not a quote.</strong></p>
+</div></header>
+<main>
 <nav role="tablist" aria-label="Sections"><button role="tab" id="tab-overview" aria-controls="overview" data-tab="overview">Overview</button><button role="tab" id="tab-agents" aria-controls="agents" data-tab="agents">Agents</button><button role="tab" id="tab-connectors" aria-controls="connectors" data-tab="connectors">Connectors (MCP / ERP)</button><button role="tab" id="tab-activity" aria-controls="activity" data-tab="activity">Activity</button><button role="tab" id="tab-approvals" aria-controls="approvals" data-tab="approvals">Approvals</button><button role="tab" id="tab-knowledge" aria-controls="knowledge" data-tab="knowledge">Knowledge</button><button role="tab" id="tab-security" aria-controls="security" data-tab="security">Security &amp; deployment</button><button role="tab" id="tab-costs" aria-controls="costs" data-tab="costs">Costs</button></nav>
+<div class="switch" id="switch" role="group" aria-label="Choose an agent"><span class="mute">Agent:</span></div>
+<div class="banner" id="preview" hidden><strong>Preview.</strong> The customer support agent is not built. Everything shown for it is fictional, static data that illustrates how a second workflow would appear.</div>
 <div role="tabpanel" id="overview" aria-labelledby="tab-overview" hidden>
 <section>
 <h2>One engine, agents defined by configuration</h2>
 <p>Agent OS is an agentic engine. Each agent is a <strong>pack</strong>: a configuration file, prompts and optional business rules.
 The engine supplies the rest: tools, document search, human approval, memory and audit.
-The first pack available is accounts payable (AP) reconciliation.</p>
+Accounts payable (AP) reconciliation is the first pack built. Customer support is shown as a preview of a second one.</p>
 <div class="grid" id="counts"></div>
+</section>
+<section>
+<h2>Agentic workflows</h2>
+<div class="grid" id="cards"></div>
 </section>
 <section>
 <h2>How it fits together</h2>
@@ -66,15 +96,9 @@ The first pack available is accounts payable (AP) reconciliation.</p>
 <div role="tabpanel" id="agents" aria-labelledby="tab-agents" hidden>
 <div id="packs"></div>
 <section>
-<h2>How the AP agent processes an invoice</h2>
-<p class="mute">Fixed rules run these steps. AI is used only when the rules are not sure.</p>
-<div class="grid">
-  <div class="step"><b>1. Read</b><br>Rules read text invoices in a known layout; a model reads PDFs, images and anything else.</div>
-  <div class="step"><b>2. Look up</b><br>Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched.</div>
-  <div class="step"><b>3. Match</b><br>3-way match of invoice, purchase order and goods receipt.</div>
-  <div class="step"><b>4. Decide</b><br>A clean match up to 10,000 (invoice currency) and within 1% price variance can create a bill automatically.</div>
-  <div class="step"><b>5. Approve</b><br>Otherwise a person approves in Slack before a bill is created or a dispute email is drafted.</div>
-</div>
+<h2 id="flow-title"></h2>
+<p class="mute" id="flow-note"></p>
+<div class="grid" id="flow"></div>
 </section>
 <section>
 <h2>Creating another agent</h2>
@@ -91,7 +115,7 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 </section>
 <div id="servers"></div>
 <section>
-<h2>ERP sample data</h2>
+<h2>ERP sample data (accounts payable)</h2>
 <p class="note">In sample mode the ERP connector serves this fictional data. Live Zoho (Books and Inventory) is written but not yet tested against a real account.</p>
 <h3>Purchase orders and goods receipts</h3>
 <div class="scroll"><table><thead><tr><th>PO</th><th>Vendor</th><th>Item</th><th>Ordered</th><th>Received</th><th>Unit price (INR)</th></tr></thead><tbody id="erp"></tbody></table></div>
@@ -105,7 +129,7 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 <section>
 <h2>Agent activity</h2>
 <p class="mute" id="source" aria-live="polite"></p>
-<label>Load your audit table export (JSON). The file is read in your browser and not uploaded.
+<label id="upload">Load your audit table export (JSON). The file is read in your browser and not uploaded.
 <input id="file" type="file" accept=".json,application/json"></label>
 <div class="grid" id="metrics" style="margin-top:14px"></div>
 <div class="scroll" style="margin-top:12px"><table>
@@ -121,13 +145,8 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 </section>
 <section>
 <h2>Example: what an approver is asked</h2>
-<p class="mute">Illustration using the sample invoice DP-778.</p>
-<pre>Invoice DP-778 from Deccan Packaging LLP does not match PO-1002:
-- price_variance: CARTON-L billed 45.00, PO and rate card 42.00 (+7.14%)
-- short_receipt: CARTON-L billed 500, received 450
-I propose a dispute email.
-
-Action: draft_vendor_dispute_email   [ Approve ]  [ Reject ]</pre>
+<p class="mute" id="example-note"></p>
+<pre id="example"></pre>
 <p class="mute">Requests expire after 72 hours. Only one decision is accepted.</p>
 </section>
 </div>
@@ -158,6 +177,7 @@ These are sample files and are not loaded from your account.</p>
 <div role="tabpanel" id="costs" aria-labelledby="tab-costs" hidden>
 <section>
 <h2>Estimate your monthly cost</h2>
+<p class="mute">Covers the accounts payable agent only. Customer support has no estimate yet.</p>
 <div class="grid">
   <label>Invoices per month<input id="invoices" type="number" min="0" step="100" value="1000"></label>
   <label>Network<select id="network">
@@ -175,6 +195,7 @@ These are sample files and are not loaded from your account.</p>
 </section>
 <section>
 <h2>Monthly cost by part</h2>
+<p class="mute" style="margin-top:0"><span class="key" style="margin-left:0"></span>Fixed<span class="key Usage"></span>Usage</p>
 <div id="bars"></div>
 <details style="margin-top:12px"><summary>Table with calculation basis</summary>
 <div class="scroll"><table><thead><tr><th>Part</th><th>Type</th><th>Basis</th><th class="num">USD / month</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -194,7 +215,7 @@ These are sample files and are not loaded from your account.</p>
 const DATA = {
   // from packs/<id>/manifest.yaml
   packs: [{
-    name: "Accounts payable reconciliation", id: "ap_reconciliation", version: "1.0.0",
+    name: "Accounts payable reconciliation", preview: false, id: "ap_reconciliation", version: "1.0.0",
     description: "3-way invoice matching against purchase orders, goods receipts and vendor rate cards.",
     settings: [
       ["AI model (reasoning and reading)", "Amazon Nova Lite, temperature 0; can be changed per customer"],
@@ -206,7 +227,49 @@ const DATA = {
       ["Approval channel", "Slack"],
       ["Step limit per request", "12"]
     ]
+  }, {
+    name: "Customer support", preview: true, id: "customer_support", version: "preview",
+    description: "Answers order questions from your policies, and asks a person before any refund or replacement.",
+    settings: [
+      ["Business rules", "Order status and policy questions follow fixed steps; the model handles free text"],
+      ["Knowledge domain", "support_policies"],
+      ["Connectors", "Helpdesk, Order system, Email"],
+      ["Needs approval", "Refund, replacement order"],
+      ["Automatic without approval", "Replies that only quote order status or policy"],
+      ["Hands over to a person", "Complaints, legal threats, or anything the agent is unsure of"],
+      ["Approval channel", "Slack"]
+    ]
   }],
+  flows: {
+    ap_reconciliation: {title: "How the AP agent processes an invoice", note: "Fixed rules run these steps. AI is used only when the rules are not sure.", steps: [
+      ["Read", "Rules read text invoices in a known layout; a model reads PDFs, images and anything else."],
+      ["Look up", "Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched."],
+      ["Match", "3-way match of invoice, purchase order and goods receipt."],
+      ["Decide", "A clean match up to 10,000 (invoice currency) and within 1% price variance can create a bill automatically."],
+      ["Approve", "Otherwise a person approves in Slack before a bill is created or a dispute email is drafted."]]},
+    customer_support: {title: "How the support agent would handle a ticket", note: "Planned design, not built.", steps: [
+      ["Receive", "A ticket or email arrives and the customer is identified."],
+      ["Understand", "The request is classified: order status, return, refund or complaint."],
+      ["Look up", "The order is fetched and your support policies are searched."],
+      ["Decide", "A simple question gets a reply with its source. Money or goods need approval."],
+      ["Act or hand over", "After approval the refund is raised. Unsure cases go to a person."]]}
+  },
+  examples: {
+    ap_reconciliation: ["Illustration using the sample invoice DP-778.", "Invoice DP-778 from Deccan Packaging LLP does not match PO-1002:\n- price_variance: CARTON-L billed 45.00, PO and rate card 42.00 (+7.14%)\n- short_receipt: CARTON-L billed 500, received 450\nI propose a dispute email.\n\nAction: draft_vendor_dispute_email   [ Approve ]  [ Reject ]"],
+    customer_support: ["Fictional example of a planned approval card.", "Ticket T-2041: Asha R. received a damaged kettle (order SO-5512, INR 2,499).\nReturns policy: damaged items reported within 7 days can be refunded.\nDelivered 2 days ago; photo attached.\nI propose a full refund.\n\nAction: create_refund   [ Approve ]  [ Reject ]"]
+  },
+  // static preview: no audit records exist for this pack
+  preview: {
+    runs: [
+      ["2026-12-24 11:52:10", "T-2044", "Handed to a person", 2, "get_ticket → search → escalate_ticket"],
+      ["2026-12-24 11:31:05", "T-2043", "Completed", 0, "get_ticket → get_order → send_reply"],
+      ["2026-12-24 11:02:47", "T-2042", "Completed", 1, "get_ticket → search → send_reply"],
+      ["2026-12-24 10:48:19", "T-2041", "Waiting for approval", 1, "get_ticket → get_order → search"],
+      ["2026-12-24 10:15:33", "T-2040", "Approved", 1, "get_ticket → get_order → search → create_refund → send_reply"]
+    ],
+    metrics: [["Requests", 5], ["Handled without AI reasoning or reading", "20%"], ["Waiting for approval", 1], ["Auto-replied", 2], ["Approved / rejected", "1 / 0"], ["Handed to a person", 1]],
+    approvals: [["T-2041", "2026-12-24 10:48:25", "Waiting", "create_refund"], ["T-2040", "2026-12-24 10:15:40", "Approved", "create_refund"]]
+  },
   recipe: [
     ["Manifest (manifest.yaml)", "Models, knowledge domain, connectors, allowed tools, approval rules and channel"],
     ["System prompt", "The agent's role and steps"],
@@ -222,6 +285,16 @@ const DATA = {
       ["get_vendor", "Fetch vendor master data", "Allowed"],
       ["match_invoice", "3-way match in code, not by the AI model", "Allowed"],
       ["create_draft_bill", "Create a vendor bill: a draft on sample data; in Zoho, switched off by default and may not be a draft", "Approval, unless auto-approval rules pass"]
+    ]},
+    {name: "Helpdesk connector", id: "helpdesk", pack: "customer_support", status: "Planned: not built", tools: [
+      ["get_ticket", "Read a ticket and its history", "Allowed"],
+      ["send_reply", "Reply to the customer", "Automatic for status and policy answers"],
+      ["escalate_ticket", "Hand the ticket to a person", "Allowed"]
+    ]},
+    {name: "Order system connector", id: "order_system", pack: "customer_support", status: "Planned: not built", tools: [
+      ["get_order", "Fetch an order and its delivery status", "Allowed"],
+      ["create_refund", "Raise a refund", "Approval"],
+      ["create_replacement", "Raise a replacement order", "Approval"]
     ]},
     {name: "Email connector", id: "email_comms", status: "Mock: nothing is sent", tools: [
       ["draft_vendor_dispute_email", "Draft a dispute email to a vendor", "Approval"],
@@ -243,7 +316,10 @@ const DATA = {
   docs: [
     ["Rate card: Bharat Fasteners Pvt Ltd", "Vendor rate card", "ap_contracts"],
     ["Rate card: Deccan Packaging LLP", "Vendor rate card", "ap_contracts"],
-    ["Accounts payable approval SOP", "Policy", "ap_contracts"]
+    ["Accounts payable approval SOP", "Policy", "ap_contracts"],
+    ["Returns and refunds policy (fictional)", "Policy", "support_policies"],
+    ["Delivery and shipping FAQ (fictional)", "FAQ", "support_policies"],
+    ["Escalation guide (fictional)", "SOP", "support_policies"]
   ],
   controls: [
     ["Human approval", "Actions listed by the pack wait for a person"],
@@ -271,9 +347,13 @@ const make = (tag, text, cls) => {
   if (cls) el.className = cls;
   return el;
 };
+const TONE = {"Completed":["good","✓"], "Approved":["good","✓"], "Auto-approved":["good","✓"], "Rejected":["bad","✕"],
+  "Waiting":["warn","⏳"], "Waiting for approval":["warn","⏳"], "Needs manual review":["warn","!"], "Handed to a person":["info","↗"],
+  "Incomplete":["info","…"], "Planned: not built":["info","◇"]};
+const badge = text => make("span", TONE[text][1] + " " + text, "pill " + TONE[text][0]);
 const rows = (body, list) => body.replaceChildren(...list.map(values => {
   const tr = make("tr");
-  values.forEach(v => tr.appendChild(make("td", v)));
+  values.forEach(v => { const td = tr.appendChild(make("td")); if (Object.hasOwn(TONE, v)) td.appendChild(badge(v)); else td.textContent = v; });
   return tr;
 }));
 const tableOf = (cols, list) => {
@@ -284,28 +364,59 @@ const tableOf = (cols, list) => {
   return wrap;
 };
 
-for (const [id, key] of [["recipe","recipe"],["erp","erp"],["channels","channels"],["docs","docs"],["controls","controls"],["modes","modes"],["stack","stack"]])
+for (const [id, key] of [["recipe","recipe"],["erp","erp"],["channels","channels"],["controls","controls"],["modes","modes"],["stack","stack"]])
   rows(document.getElementById(id), DATA[key]);
 
-for (const p of DATA.packs){
-  const s = document.getElementById("packs").appendChild(make("section"));
-  s.append(make("h2", p.name), make("span", "Pack: " + p.id, "tag"), make("span", "Version " + p.version, "tag"),
-           make("p", p.description), tableOf(["Setting", "Value"], p.settings));
-}
+let pack = DATA.packs[0].id;
+const packListeners = [];
 for (const c of DATA.servers){
   const s = document.getElementById("servers").appendChild(make("section"));
-  s.append(make("h2", c.name), make("span", "Server: " + c.id, "tag"), make("span", c.status, "tag"),
-           tableOf(["Tool", "What it does", "AP agent access"], c.tools));
+  c.node = s;
+  s.append(make("h2", c.name), make("span", "Server: " + c.id, "tag"), Object.hasOwn(TONE, c.status) ? badge(c.status) : make("span", c.status, "tag"),
+           tableOf(["Tool", "What it does", "Agent access"], c.tools));
 }
-document.getElementById("counts").replaceChildren(...[
-  ["Agent packs", DATA.packs.length],
-  ["MCP connectors", DATA.servers.length],
-  ["Connector tools", DATA.servers.reduce((n, s) => n + s.tools.length, 0)]
-].map(([label, value]) => {
-  const tile = make("div", label, "tile");
-  tile.appendChild(make("b", value));
-  return tile;
-}));
+const tile = (label, value) => { const t = make("div", label, "tile"); t.appendChild(make("b", value)); return t; };
+document.getElementById("counts").replaceChildren(
+  tile("Agent packs built", DATA.packs.filter(p => !p.preview).length),
+  tile("Agent packs in preview", DATA.packs.filter(p => p.preview).length),
+  tile("MCP connectors built", DATA.servers.filter(c => !c.pack).length),
+  tile("Connector tools built", DATA.servers.filter(c => !c.pack).reduce((n, c) => n + c.tools.length, 0)));
+
+for (const p of DATA.packs){
+  const button = document.getElementById("switch").appendChild(make("button", p.name + (p.preview ? " (preview)" : "")));
+  button.dataset.pack = p.id;
+  button.addEventListener("click", () => selectPack(p.id));
+  const card = document.getElementById("cards").appendChild(make("div", undefined, "card"));
+  card.style.setProperty("--c", p.preview ? "#6a4ce2" : "var(--brand)");
+  const go = make("button", "View workflow →", "go");
+  go.addEventListener("click", () => { selectPack(p.id); history.replaceState(null, "", "#agents"); openTab("agents"); scrollTo(0, 0); });
+  card.append(make("h3", p.name), make("span", p.preview ? "◇ Preview" : "✓ Built", "pill " + (p.preview ? "info" : "good")), make("p", p.description), go);
+}
+
+function selectPack(id){
+  pack = id;
+  const p = DATA.packs.find(x => x.id === id), flow = DATA.flows[id];
+  document.documentElement.dataset.pack = id;
+  for (const b of document.querySelectorAll("#switch button")) b.setAttribute("aria-pressed", b.dataset.pack === id);
+  document.getElementById("preview").hidden = !p.preview;
+  const s = make("section");
+  s.append(make("h2", p.name), make("span", "Pack: " + p.id, "tag"), make("span", "Version " + p.version, "tag"),
+           make("p", p.description), tableOf(["Setting", "Value"], p.settings));
+  document.getElementById("packs").replaceChildren(s);
+  document.getElementById("flow-title").textContent = flow.title;
+  document.getElementById("flow-note").textContent = flow.note;
+  document.getElementById("flow").replaceChildren(...flow.steps.map(([name, text], i) => {
+    const step = make("div", undefined, "step");
+    step.append(make("b", (i + 1) + ". " + name), make("br"), text);
+    return step;
+  }));
+  // Connectors: the pack's own, plus email, which both use.
+  for (const c of DATA.servers) c.node.hidden = c.id !== "email_comms" && (c.pack || "ap_reconciliation") !== id;
+  document.getElementById("erp").closest("section").hidden = p.preview;
+  rows(document.getElementById("docs"), DATA.docs.filter(d => d[2] === (p.preview ? "support_policies" : "ap_contracts")));
+  [document.getElementById("example-note").textContent, document.getElementById("example").textContent] = DATA.examples[id];
+  packListeners.forEach(f => f());
+}
 
 // Tabs: the address hash keeps the open tab on reload.
 const tabs = [...document.querySelectorAll("[role=tab]")];
@@ -316,10 +427,15 @@ function openTab(id){
     t.setAttribute("aria-selected", on);
     document.getElementById(t.dataset.tab).hidden = !on;
   }
+  document.getElementById("switch").hidden = !["agents","connectors","activity","approvals","knowledge"].includes(id);
+  document.getElementById("preview").classList.toggle("off", ["overview","security","costs"].includes(id));
 }
 tabs.forEach(t => t.addEventListener("click", () => { history.replaceState(null, "", "#" + t.dataset.tab); openTab(t.dataset.tab); }));
 addEventListener("hashchange", () => openTab(location.hash.slice(1)));
+selectPack(pack);
 openTab(location.hash.slice(1));
+// The hash matches a panel id, so undo the browser's jump to it on reload.
+addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));
 </script>
 <script>
 const R = [
@@ -382,7 +498,7 @@ function render(){
   const sorted = [...parts].sort((a,b) => b[2]-a[2]);
   const max = sorted[0][2] || 1;
   $("bars").innerHTML = sorted.map(([name,type,v,basis]) =>
-    `<div class="row" title="${name} (${type}): ${money(v,2)}. ${basis}"><span>${name}</span><div><div class="fill" style="width:${v/max*100}%;${v?"":"display:none"}"></div></div><span class="num">${money(v,v<10?2:0)}</span></div>`).join("");
+    `<div class="row" title="${name} (${type}): ${money(v,2)}. ${basis}"><span>${name}</span><div><div class="fill ${type}" style="width:${v/max*100}%;${v?"":"display:none"}"></div></div><span class="num">${money(v,v<10?2:0)}</span></div>`).join("");
   $("rows").innerHTML = sorted.map(([name,type,v,basis]) =>
     `<tr><td>${name}</td><td>${type}</td><td>${basis}</td><td class="num">${money(v,2)}</td></tr>`).join("");
 }
@@ -420,8 +536,6 @@ function toRuns(records){
   return runs.reverse();
 }
 
-function cell(row, text){ row.appendChild(document.createElement("td")).textContent = text; }
-
 // textContent only: an export holds text that came from vendors.
 function showApprovals(records){
   const found = new Map();
@@ -444,9 +558,29 @@ function showApprovals(records){
   // Approver and action are shown only if the records hold them.
   const cols = [["Session","session"],["Requested (UTC)","at"],["Decision","decision"],["Approver","approver"],["Proposed action","actions"]]
     .filter(([,key]) => list.some(a => a[key] !== "Not recorded"));
+  drawApprovals(cols.map(([label]) => label), list.reverse().slice(0,100).map(a => cols.map(([,key]) => a[key])));
+}
+
+function drawApprovals(cols, list){
   const body = $("approvals-rows");
-  body.parentNode.tHead.rows[0].replaceChildren(...cols.map(([label]) => make("th", label)));
-  rows(body, list.reverse().slice(0,100).map(a => cols.map(([,key]) => a[key])));
+  body.parentNode.tHead.rows[0].replaceChildren(...cols.map(label => make("th", label)));
+  rows(body, list);
+}
+
+function drawActivity(metrics, runs, source){
+  $("metrics").replaceChildren(...metrics.map(([label, value]) => tile(label, value)));
+  rows($("runs"), runs);
+  $("source").textContent = source;
+}
+
+let loaded = {records: SAMPLE, source: "SAMPLE DATA from an offline test run with fictional vendors. It is not from your account."};
+
+function showPack(){
+  const preview = pack === "customer_support";
+  $("upload").hidden = preview;
+  if (!preview) return showActivity(loaded.records, loaded.source);
+  drawActivity(DATA.preview.metrics, DATA.preview.runs, "PREVIEW: fictional, static data. This agent is not built.");
+  drawApprovals(["Session","Requested (UTC)","Decision","Proposed action"], DATA.preview.approvals);
 }
 
 function showActivity(records, source){
@@ -461,19 +595,8 @@ function showActivity(records, source){
     ["Approved / rejected", count(r => r.decision === "Approved") + " / " + count(r => r.decision === "Rejected")],
     ["Tool errors", runs.reduce((a,r) => a + r.errors, 0)]
   ];
-  $("metrics").replaceChildren(...tiles.map(([label,value]) => {
-    const tile = document.createElement("div");
-    tile.className = "tile";
-    tile.textContent = label;
-    tile.appendChild(document.createElement("b")).textContent = value;
-    return tile;
-  }));
-  $("runs").replaceChildren(...runs.slice(0,100).map(r => {
-    const row = document.createElement("tr");
-    [r.started, r.session, r.status, r.ai, r.steps.join(" → ")].forEach(v => cell(row, v));
-    return row;
-  }));
-  $("source").textContent = source + (runs.length > 100 ? " Showing the latest 100." : "");
+  drawActivity(tiles, runs.slice(0,100).map(r => [r.started, r.session, r.status, r.ai, r.steps.join(" → ")]),
+               source + (runs.length > 100 ? " Showing the latest 100." : ""));
 }
 
 $("file").addEventListener("change", async e => {
@@ -483,12 +606,15 @@ $("file").addEventListener("change", async e => {
     const data = JSON.parse(await file.text());
     const records = Array.isArray(data) ? data : data.Items;
     if (!Array.isArray(records)) throw new Error("no records");
-    showActivity(records, "Showing " + file.name + ". This is a snapshot, not a live feed.");
+    const source = "Showing " + file.name + ". This is a snapshot, not a live feed.";
+    showActivity(records, source);
+    loaded = {records, source};
   } catch {
     $("source").textContent = "That file could not be read as an audit export.";
   }
 });
-showActivity(SAMPLE, "SAMPLE DATA from an offline test run with fictional vendors. It is not from your account.");
+packListeners.push(showPack);
+showPack();
 </script>
 </body>
 </html>

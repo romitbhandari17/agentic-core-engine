@@ -192,3 +192,12 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
 - Context: The dashboard still said live Zoho was not connected and promised draft bills.
 - Change: Updated the ERP status and bill wording in `ui/index.html`. Follows ADR-020.
 - Consequences: Text only. Update again after the first test against a real Zoho account.
+
+## ADR-022: Dashboard redesign and customer support preview
+- Date: 2026-12-25
+- Status: Proposed
+- Context: Prospects should see that the platform can run more than one agentic workflow.
+- Change: Restyled `ui/index.html`, added an agent switcher, and added a customer support pack made of
+  static data, labelled as a preview. No backend code.
+- Consequences: The support pack, its connectors and its figures do not exist. Keep the preview labels
+  until they are built.
