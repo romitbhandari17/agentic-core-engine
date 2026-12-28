@@ -135,7 +135,7 @@ variable "embedding_model_id" {
 
 variable "aurora_engine_version" {
   type    = string
-  default = "16.6"
+  default = "16.8" # long-term support release
 }
 
 variable "aurora_min_capacity" {

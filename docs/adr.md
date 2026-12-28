@@ -232,3 +232,11 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
 - Change: Rewrote `docs/deploy-aws.md` for that flow. The deploy role can now empty `agent-os-*`
   buckets, so destroy works with files present. Extends ADR-024.
 - Consequences: Images are still built and pushed by hand. Existing bootstrap stacks must be updated.
+
+## ADR-026: Fix first-apply failures for Aurora and the gateway
+- Date: 2026-12-28
+- Status: Proposed
+- Context: The first HCP Terraform apply failed. Aurora PostgreSQL 16.6 was not available, and the
+  gateway was created before its role could use the KMS key.
+- Change: The default Aurora version is now 16.8. The gateway waits for its KMS policy, plus 30 seconds.
+- Consequences: A first apply takes about 30 seconds longer. Not yet confirmed by a successful apply.

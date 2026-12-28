@@ -82,6 +82,14 @@ resource "aws_iam_role_policy" "gateway_kms" {
   })
 }
 
+# IAM changes take a few seconds to apply, and the gateway checks its key access on create.
+resource "terraform_data" "gateway_iam_wait" {
+  triggers_replace = aws_iam_role_policy.gateway_kms.id
+  provisioner "local-exec" {
+    command = "sleep 30"
+  }
+}
+
 # MCP gateway the agent calls tools through.
 resource "aws_bedrockagentcore_gateway" "this" {
   name            = var.name
@@ -89,6 +97,7 @@ resource "aws_bedrockagentcore_gateway" "this" {
   authorizer_type = "AWS_IAM"
   protocol_type   = "MCP"
   kms_key_arn     = var.kms_key_arn
+  depends_on      = [terraform_data.gateway_iam_wait]
 }
 
 # Least-privilege role for the agent.
