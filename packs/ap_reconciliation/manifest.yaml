@@ -38,7 +38,6 @@ guardrails:
     max_price_variance_pct: 1.0
 # Where approval requests go.
 hitl_channel:
-  type: "slack"
-  destination_env: "FINANCE_APPROVAL_WEBHOOK"
+  type: "ui"   # approve on the dashboard. For "slack" or "teams" add destination_env: "FINANCE_APPROVAL_WEBHOOK"
 extraction_prompt: "prompts/extraction.md"
 workflow: "workflow.py"   # rules first; remove to let the model drive every step

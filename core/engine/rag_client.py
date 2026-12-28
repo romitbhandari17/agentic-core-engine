@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 from pydantic import BaseModel
@@ -31,6 +32,17 @@ class RagClient:
     def __init__(self, client: Any) -> None:
         self._client = client  # boto3 "bedrock-agent-runtime"
 
+    # A paused database rejects the first calls while it wakes up.
+    def _retrieve(self, **request: Any) -> dict[str, Any]:
+        for _ in range(6):
+            try:
+                return self._client.retrieve(**request)
+            except Exception as error:
+                if not any(word in str(error).lower() for word in ("resuming", "auto-pause")):
+                    raise
+                time.sleep(10)
+        return self._client.retrieve(**request)
+
     def retrieve(
         self,
         *,
@@ -42,7 +54,7 @@ class RagClient:
         search_type: str = "HYBRID",
     ) -> list[Citation]:
         retrieval_filter = build_retrieval_filter(tenant_id, domain)
-        response = self._client.retrieve(
+        response = self._retrieve(
             knowledgeBaseId=knowledge_base_id,
             retrievalQuery={"text": query},
             retrievalConfiguration={

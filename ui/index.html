@@ -30,7 +30,6 @@ button.go,.switch button{font:inherit;cursor:pointer;border-radius:99px;padding:
 .switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .switch button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 @media (prefers-color-scheme:dark){.switch button[aria-pressed=true]{color:#0b0b0b}}
-.banner{border:1px dashed var(--accent);border-radius:10px;padding:10px 14px;margin-top:12px;background:var(--card)}
 label{display:block;font-size:13px;color:var(--mute)}
 input,select{width:100%;padding:8px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}
 .row{display:grid;grid-template-columns:minmax(110px,230px) 1fr 80px;gap:10px;align-items:center;padding:4px 6px;border-radius:6px}
@@ -54,7 +53,6 @@ nav button:hover{background:var(--soft);color:var(--ink)}
 nav button[aria-selected=true]{background:var(--brand);color:#fff;font-weight:600}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 [hidden]{display:none!important}
-.banner.off{display:none}
 .note{font-size:13px;border-left:3px solid var(--accent);padding-left:10px}
 pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px}
 </style>
@@ -68,13 +66,12 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
 <main>
 <nav role="tablist" aria-label="Sections"><button role="tab" id="tab-overview" aria-controls="overview" data-tab="overview">Overview</button><button role="tab" id="tab-agents" aria-controls="agents" data-tab="agents">Agents</button><button role="tab" id="tab-connectors" aria-controls="connectors" data-tab="connectors">Connectors (MCP / ERP)</button><button role="tab" id="tab-activity" aria-controls="activity" data-tab="activity">Activity</button><button role="tab" id="tab-approvals" aria-controls="approvals" data-tab="approvals">Approvals</button><button role="tab" id="tab-knowledge" aria-controls="knowledge" data-tab="knowledge">Knowledge</button><button role="tab" id="tab-security" aria-controls="security" data-tab="security">Security &amp; deployment</button><button role="tab" id="tab-costs" aria-controls="costs" data-tab="costs">Costs</button></nav>
 <div class="switch" id="switch" role="group" aria-label="Choose an agent"><span class="mute">Agent:</span></div>
-<div class="banner" id="preview" hidden><strong>Preview.</strong> The customer support agent is not built. Everything shown for it is fictional, static data that illustrates how a second workflow would appear.</div>
 <div role="tabpanel" id="overview" aria-labelledby="tab-overview" hidden>
 <section>
 <h2>One engine, agents defined by configuration</h2>
 <p>Agent OS is an agentic engine. Each agent is a <strong>pack</strong>: a configuration file, prompts and optional business rules.
 The engine supplies the rest: tools, document search, human approval, memory and audit.
-Accounts payable (AP) reconciliation is the first pack built. Customer support is shown as a preview of a second one.</p>
+Two agent packs are included: accounts payable (AP) reconciliation and customer support.</p>
 <div class="grid" id="counts"></div>
 </section>
 <section>
@@ -138,6 +135,11 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 </section>
 </div>
 <div role="tabpanel" id="approvals" aria-labelledby="tab-approvals" hidden>
+<section id="pending" hidden>
+<h2>Waiting for your decision</h2>
+<p class="mute" id="pending-note"></p>
+<div id="pending-list"></div>
+</section>
 <section>
 <h2>Approval requests</h2>
 <p class="mute">Taken from the same records as the Activity tab.</p>
@@ -215,7 +217,7 @@ These are sample files and are not loaded from your account.</p>
 const DATA = {
   // from packs/<id>/manifest.yaml
   packs: [{
-    name: "Accounts payable reconciliation", preview: false, id: "ap_reconciliation", version: "1.0.0",
+    name: "Accounts payable reconciliation", id: "ap_reconciliation", version: "1.0.0",
     description: "3-way invoice matching against purchase orders, goods receipts and vendor rate cards.",
     settings: [
       ["AI model (reasoning and reading)", "Amazon Nova Lite, temperature 0; can be changed per customer"],
@@ -224,11 +226,11 @@ const DATA = {
       ["Connectors", "ERP (Zoho), Email"],
       ["Needs approval", "Create bill, draft dispute email"],
       ["Automatic without approval", "Bill creation only: clean match, total up to 10,000, price variance up to 1%"],
-      ["Approval channel", "Slack"],
+      ["Approval channel", "This dashboard, run locally"],
       ["Step limit per request", "12"]
     ]
   }, {
-    name: "Customer support", preview: true, id: "customer_support", version: "preview",
+    name: "Customer support", id: "customer_support", version: "1.0.0",
     description: "Answers order questions from your policies, and asks a person before any refund or replacement.",
     settings: [
       ["Business rules", "Order status and policy questions follow fixed steps; the model handles free text"],
@@ -246,8 +248,8 @@ const DATA = {
       ["Look up", "Your rate cards and SOPs are searched; the purchase order and goods receipt are fetched."],
       ["Match", "3-way match of invoice, purchase order and goods receipt."],
       ["Decide", "A clean match up to 10,000 (invoice currency) and within 1% price variance can create a bill automatically."],
-      ["Approve", "Otherwise a person approves in Slack before a bill is created or a dispute email is drafted."]]},
-    customer_support: {title: "How the support agent would handle a ticket", note: "Planned design, not built.", steps: [
+      ["Approve", "Otherwise a person approves on the dashboard before a bill is created or a dispute email is drafted."]]},
+    customer_support: {title: "How the support agent handles a ticket", note: "Order status and policy questions follow fixed steps. The model handles free text.", steps: [
       ["Receive", "A ticket or email arrives and the customer is identified."],
       ["Understand", "The request is classified: order status, return, refund or complaint."],
       ["Look up", "The order is fetched and your support policies are searched."],
@@ -256,10 +258,10 @@ const DATA = {
   },
   examples: {
     ap_reconciliation: ["Illustration using the sample invoice DP-778.", "Invoice DP-778 from Deccan Packaging LLP does not match PO-1002:\n- price_variance: CARTON-L billed 45.00, PO and rate card 42.00 (+7.14%)\n- short_receipt: CARTON-L billed 500, received 450\nI propose a dispute email.\n\nAction: draft_vendor_dispute_email   [ Approve ]  [ Reject ]"],
-    customer_support: ["Fictional example of a planned approval card.", "Ticket T-2041: Asha R. received a damaged kettle (order SO-5512, INR 2,499).\nReturns policy: damaged items reported within 7 days can be refunded.\nDelivered 2 days ago; photo attached.\nI propose a full refund.\n\nAction: create_refund   [ Approve ]  [ Reject ]"]
+    customer_support: ["Illustration using the sample ticket T-2041.", "Ticket T-2041: Asha R. received a damaged kettle (order SO-5512, INR 2,499).\nReturns policy: damaged items reported within 7 days can be refunded.\nDelivered 2 days ago; photo attached.\nI propose a full refund.\n\nAction: create_refund   [ Approve ]  [ Reject ]"]
   },
-  // static preview: no audit records exist for this pack
-  preview: {
+  // fictional records for the support pack
+  support: {
     runs: [
       ["2026-12-24 11:52:10", "T-2044", "Handed to a person", 2, "get_ticket → search → escalate_ticket"],
       ["2026-12-24 11:31:05", "T-2043", "Completed", 0, "get_ticket → get_order → send_reply"],
@@ -286,12 +288,12 @@ const DATA = {
       ["match_invoice", "3-way match in code, not by the AI model", "Allowed"],
       ["create_draft_bill", "Create a vendor bill: a draft on sample data; in Zoho, switched off by default and may not be a draft", "Approval, unless auto-approval rules pass"]
     ]},
-    {name: "Helpdesk connector", id: "helpdesk", pack: "customer_support", status: "Planned: not built", tools: [
+    {name: "Helpdesk connector", id: "helpdesk", pack: "customer_support", status: "Sample data", tools: [
       ["get_ticket", "Read a ticket and its history", "Allowed"],
       ["send_reply", "Reply to the customer", "Automatic for status and policy answers"],
       ["escalate_ticket", "Hand the ticket to a person", "Allowed"]
     ]},
-    {name: "Order system connector", id: "order_system", pack: "customer_support", status: "Planned: not built", tools: [
+    {name: "Order system connector", id: "order_system", pack: "customer_support", status: "Sample data", tools: [
       ["get_order", "Fetch an order and its delivery status", "Allowed"],
       ["create_refund", "Raise a refund", "Approval"],
       ["create_replacement", "Raise a replacement order", "Approval"]
@@ -308,6 +310,7 @@ const DATA = {
     ["PO-1002", "Deccan Packaging LLP", "Large corrugated carton", 500, 450, "42.00"]
   ],
   channels: [
+    ["Dashboard (local)", "Approvals", "Approve / Reject buttons, using your AWS login"],
     ["Slack", "Approvals", "Card with Approve / Reject buttons"],
     ["Microsoft Teams", "Approvals", "Notification only"],
     ["Approval API", "Approvals", "Approve or reject with AWS IAM sign-in"],
@@ -349,7 +352,7 @@ const make = (tag, text, cls) => {
 };
 const TONE = {"Completed":["good","✓"], "Approved":["good","✓"], "Auto-approved":["good","✓"], "Rejected":["bad","✕"],
   "Waiting":["warn","⏳"], "Waiting for approval":["warn","⏳"], "Needs manual review":["warn","!"], "Handed to a person":["info","↗"],
-  "Incomplete":["info","…"], "Planned: not built":["info","◇"]};
+  "Incomplete":["info","…"]};
 const badge = text => make("span", TONE[text][1] + " " + text, "pill " + TONE[text][0]);
 const rows = (body, list) => body.replaceChildren(...list.map(values => {
   const tr = make("tr");
@@ -377,20 +380,19 @@ for (const c of DATA.servers){
 }
 const tile = (label, value) => { const t = make("div", label, "tile"); t.appendChild(make("b", value)); return t; };
 document.getElementById("counts").replaceChildren(
-  tile("Agent packs built", DATA.packs.filter(p => !p.preview).length),
-  tile("Agent packs in preview", DATA.packs.filter(p => p.preview).length),
-  tile("MCP connectors built", DATA.servers.filter(c => !c.pack).length),
-  tile("Connector tools built", DATA.servers.filter(c => !c.pack).reduce((n, c) => n + c.tools.length, 0)));
+  tile("Agent packs", DATA.packs.length),
+  tile("MCP connectors", DATA.servers.length),
+  tile("Connector tools", DATA.servers.reduce((n, c) => n + c.tools.length, 0)));
 
 for (const p of DATA.packs){
-  const button = document.getElementById("switch").appendChild(make("button", p.name + (p.preview ? " (preview)" : "")));
+  const button = document.getElementById("switch").appendChild(make("button", p.name));
   button.dataset.pack = p.id;
   button.addEventListener("click", () => selectPack(p.id));
   const card = document.getElementById("cards").appendChild(make("div", undefined, "card"));
-  card.style.setProperty("--c", p.preview ? "#6a4ce2" : "var(--brand)");
+  card.style.setProperty("--c", p.id === "customer_support" ? "#6a4ce2" : "var(--brand)");
   const go = make("button", "View workflow →", "go");
   go.addEventListener("click", () => { selectPack(p.id); history.replaceState(null, "", "#agents"); openTab("agents"); scrollTo(0, 0); });
-  card.append(make("h3", p.name), make("span", p.preview ? "◇ Preview" : "✓ Built", "pill " + (p.preview ? "info" : "good")), make("p", p.description), go);
+  card.append(make("h3", p.name), make("span", "✓ Built", "pill good"), make("p", p.description), go);
 }
 
 function selectPack(id){
@@ -398,7 +400,6 @@ function selectPack(id){
   const p = DATA.packs.find(x => x.id === id), flow = DATA.flows[id];
   document.documentElement.dataset.pack = id;
   for (const b of document.querySelectorAll("#switch button")) b.setAttribute("aria-pressed", b.dataset.pack === id);
-  document.getElementById("preview").hidden = !p.preview;
   const s = make("section");
   s.append(make("h2", p.name), make("span", "Pack: " + p.id, "tag"), make("span", "Version " + p.version, "tag"),
            make("p", p.description), tableOf(["Setting", "Value"], p.settings));
@@ -412,8 +413,8 @@ function selectPack(id){
   }));
   // Connectors: the pack's own, plus email, which both use.
   for (const c of DATA.servers) c.node.hidden = c.id !== "email_comms" && (c.pack || "ap_reconciliation") !== id;
-  document.getElementById("erp").closest("section").hidden = p.preview;
-  rows(document.getElementById("docs"), DATA.docs.filter(d => d[2] === (p.preview ? "support_policies" : "ap_contracts")));
+  document.getElementById("erp").closest("section").hidden = id !== "ap_reconciliation";
+  rows(document.getElementById("docs"), DATA.docs.filter(d => d[2] === (id === "customer_support" ? "support_policies" : "ap_contracts")));
   [document.getElementById("example-note").textContent, document.getElementById("example").textContent] = DATA.examples[id];
   packListeners.forEach(f => f());
 }
@@ -428,7 +429,6 @@ function openTab(id){
     document.getElementById(t.dataset.tab).hidden = !on;
   }
   document.getElementById("switch").hidden = !["agents","connectors","activity","approvals","knowledge"].includes(id);
-  document.getElementById("preview").classList.toggle("off", ["overview","security","costs"].includes(id));
 }
 tabs.forEach(t => t.addEventListener("click", () => { history.replaceState(null, "", "#" + t.dataset.tab); openTab(t.dataset.tab); }));
 addEventListener("hashchange", () => openTab(location.hash.slice(1)));
@@ -576,11 +576,11 @@ function drawActivity(metrics, runs, source){
 let loaded = {records: SAMPLE, source: "SAMPLE DATA from an offline test run with fictional vendors. It is not from your account."};
 
 function showPack(){
-  const preview = pack === "customer_support";
-  $("upload").hidden = preview;
-  if (!preview) return showActivity(loaded.records, loaded.source);
-  drawActivity(DATA.preview.metrics, DATA.preview.runs, "PREVIEW: fictional, static data. This agent is not built.");
-  drawApprovals(["Session","Requested (UTC)","Decision","Proposed action"], DATA.preview.approvals);
+  const support = pack === "customer_support";
+  $("upload").hidden = support;
+  if (!support) return showActivity(loaded.records, loaded.source);
+  drawActivity(DATA.support.metrics, DATA.support.runs, "SAMPLE DATA with fictional customers. It is not from your account.");
+  drawApprovals(["Session","Requested (UTC)","Decision","Proposed action"], DATA.support.approvals);
 }
 
 function showActivity(records, source){
@@ -615,6 +615,57 @@ $("file").addEventListener("change", async e => {
 });
 packListeners.push(showPack);
 showPack();
+
+// Live mode: only scripts/dashboard.py answers /api/state. Opened as a file, the sample data stays.
+let busy = false, shown = "";
+function drawPending(pending){
+  const key = pending.map(c => c.approval_id).join();
+  if (key === shown) return; // keep the buttons steady while nothing changes
+  shown = key;
+  $("pending-list").replaceChildren(...pending.map(card => {
+    const box = make("div"), actions = card.actions.map(a => {
+      const {tenant_id, ...args} = a.arguments;
+      return a.tool_name + "\n" + JSON.stringify(args, null, 2);
+    });
+    box.append(make("p", card.summary), make("pre", actions.join("\n\n")));
+    for (const [label, approve] of [["Approve", true], ["Reject", false]]){
+      const button = box.appendChild(make("button", label));
+      button.addEventListener("click", () => decide(card.approval_id, approve));
+    }
+    return box;
+  }));
+  if (!pending.length) $("pending-list").append(make("p", "Nothing is waiting.", "mute"));
+}
+async function decide(approval_id, approve){
+  if (busy) return;
+  busy = true;
+  for (const b of document.querySelectorAll("#pending-list button")) b.disabled = true;
+  $("pending-note").textContent = "Sending your decision. This can take a minute.";
+  try {
+    const response = await fetch("/api/decide", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({approval_id, approve})});
+    const result = await response.json();
+    $("pending-note").textContent = result.error || result.text || result.status;
+  } catch { $("pending-note").textContent = "No answer from the local server. Check the list before trying again."; }
+  busy = false; shown = null;
+  refresh();
+}
+async function refresh(){
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) return;
+    const data = await response.json();
+    loaded = {records: data.records, source: "Live from your AWS account."};
+    showPack();
+    $("pending").hidden = pack === "customer_support";
+    if (!busy) drawPending(data.pending);
+  } catch {}
+}
+if (location.protocol.startsWith("http")){
+  refresh();
+  setInterval(refresh, 15000);
+  packListeners.push(() => { if (pack === "customer_support") $("pending").hidden = true; else refresh(); });
+}
 </script>
 </body>
 </html>

@@ -72,6 +72,8 @@ def resolve_webhook(value: str) -> str:
 
 
 def send_card(card: UniversalApprovalCard, channel_type: str, destination_env: str) -> None:
+    if channel_type == "ui":
+        return  # the dashboard reads pending approvals from the store
     # The approval is already saved, so a delivery failure is logged, not raised.
     try:
         url = resolve_webhook(os.environ[destination_env])

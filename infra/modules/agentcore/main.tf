@@ -1,5 +1,6 @@
 # Agent runtime and what it depends on. Runtime and approval API exist only once an image is set.
 variable "name" { type = string }
+variable "force_delete" { type = bool } # lets destroy remove non-empty stores
 variable "client_name" { type = string }
 variable "region" { type = string }
 variable "kms_key_arn" { type = string }
@@ -36,6 +37,7 @@ locals {
 
 resource "aws_ecr_repository" "agent" {
   name                 = "${var.name}-agent"
+  force_delete         = var.force_delete
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration { scan_on_push = true }
 }

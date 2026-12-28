@@ -10,5 +10,5 @@
    `environments/*.tfvars` by itself; copy the values into the workspace, or set the environment
    variable `TF_CLI_ARGS_plan=-var-file=environments/<file>.tfvars`.
 
-`client-onboarding-steps.txt` calls the first workspace `agent-os-client-self` while using
+`../../docs/client-onboarding-steps.txt` calls the first workspace `agent-os-client-self` while using
 `ClientName=self`. Use `agent-os-self`.

@@ -1,5 +1,6 @@
 # Encrypted document bucket, Knowledge Base and its S3 data source.
 variable "name" { type = string }
+variable "force_delete" { type = bool } # lets destroy remove non-empty stores
 variable "region" { type = string }
 variable "kms_key_arn" { type = string }
 variable "embedding_model_id" { type = string }
@@ -15,7 +16,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "documents" {
-  bucket = "${var.name}-documents-${data.aws_caller_identity.current.account_id}"
+  bucket        = "${var.name}-documents-${data.aws_caller_identity.current.account_id}"
+  force_destroy = var.force_delete
 }
 
 resource "aws_s3_bucket_public_access_block" "documents" {

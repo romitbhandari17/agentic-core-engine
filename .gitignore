@@ -91,3 +91,6 @@ terraform.rc
 .claude/
 
 tests/
+
+# Invoices dropped for processing
+inbox/

@@ -53,8 +53,8 @@ class Guardrails(Strict):
 
 # Where approval cards are sent.
 class HitlChannel(Strict):
-    type: Literal["slack", "teams"]
-    destination_env: str
+    type: Literal["slack", "teams", "ui"]  # ui: nothing is sent; approvers use the dashboard
+    destination_env: str = ""
 
 
 # Schema of manifest.yaml: everything that makes one agent different from another.

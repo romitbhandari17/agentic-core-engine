@@ -47,6 +47,8 @@ resource "aws_rds_cluster" "this" {
   serverlessv2_scaling_configuration {
     min_capacity = var.min_capacity
     max_capacity = var.max_capacity
+    # A minimum of 0 pauses the database after 10 idle minutes.
+    seconds_until_auto_pause = var.min_capacity == 0 ? 600 : null
   }
 }
 
@@ -62,6 +64,8 @@ resource "aws_rds_cluster_instance" "this" {
 resource "aws_secretsmanager_secret" "bedrock_user" {
   name       = "/${var.client_name}/db/bedrock_user"
   kms_key_id = var.kms_key_arn
+  # Without protection the name is freed at once, so the stack can be created again.
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
 }
 
 # HCP Terraform / TFE may apply on a different machine than it planned on. Deferring the

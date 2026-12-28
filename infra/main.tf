@@ -19,12 +19,16 @@ resource "aws_secretsmanager_secret" "erp" {
   name        = "/${var.client_name}/erp/credentials"
   description = "JSON: {\"client_id\": \"\", \"client_secret\": \"\", \"refresh_token\": \"\"}"
   kms_key_id  = aws_kms_key.main.arn
+
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
 }
 
 resource "aws_secretsmanager_secret" "slack" {
   name        = "/${var.client_name}/hitl/slack_webhook"
   description = "JSON: {\"webhook_url\": \"...\", \"signing_secret\": \"...\"}"
   kms_key_id  = aws_kms_key.main.arn
+
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
 }
 
 # VPC and endpoints.
@@ -58,6 +62,7 @@ module "database" {
 # Document bucket and Knowledge Base.
 module "bedrock_kb" {
   source             = "./modules/bedrock_kb"
+  force_delete       = !var.deletion_protection
   name               = local.name
   region             = var.aws_region
   kms_key_arn        = aws_kms_key.main.arn
@@ -71,6 +76,7 @@ module "bedrock_kb" {
 # Agent runtime, memory, guardrail, gateway, approval API.
 module "agentcore" {
   source              = "./modules/agentcore"
+  force_delete        = !var.deletion_protection
   network_mode        = var.network_mode
   name                = local.name
   client_name         = var.client_name
@@ -93,6 +99,7 @@ module "agentcore" {
 # One Lambda and gateway target per enabled connector.
 module "mcp_runtime" {
   source            = "./modules/mcp_runtime"
+  force_delete      = !var.deletion_protection
   network_mode      = var.network_mode
   name              = local.name
   kms_key_arn       = aws_kms_key.main.arn
@@ -100,7 +107,7 @@ module "mcp_runtime" {
   image_uri         = var.mcp_image_uri
   gateway_id        = module.agentcore.gateway_id
   gateway_role_name = module.agentcore.gateway_role_name
-  idempotency_table = module.database.tables.idempotency
+  idempotency_table = module.database.tables["idempotency"]
   subnet_ids        = module.network.private_subnet_ids
   security_group_id = module.network.app_security_group_id
   mock_erp          = var.mock_erp

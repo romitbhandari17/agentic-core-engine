@@ -1,5 +1,6 @@
 # Connectors: one ARM64 Lambda per enabled MCP server, registered on the gateway.
 variable "name" { type = string }
+variable "force_delete" { type = bool } # lets destroy remove non-empty stores
 variable "kms_key_arn" { type = string }
 variable "enabled_servers" { type = list(string) }
 variable "image_uri" { type = string }
@@ -22,6 +23,7 @@ locals {
 
 resource "aws_ecr_repository" "mcp" {
   name                 = "${var.name}-mcp"
+  force_delete         = var.force_delete
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration { scan_on_push = true }
 }

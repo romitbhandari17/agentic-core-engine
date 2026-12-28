@@ -6,7 +6,7 @@ Follow these exact 4 steps to deploy to your own AWS account first, and then rep
 Step 1: Set Up Your Terraform Enterprise / HCP Terraform Account (5 Mins)
 
 1. Go to app.terraform.io (HCP Terraform—free tier supports up to 500 resources) and create an Organization (e.g., yourcompany-agent-os).
-2. Create a Project called agent-os-deployments.
+2. Create a Project called agentic-core-engine.
 3. Create your first Workspace called agent-os-client-self (treating yourself as Client #1) and select CLI-driven or Version Control (GitHub) workflow.
 	• Set Terraform Working Directory to infra.
 

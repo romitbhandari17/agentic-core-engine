@@ -12,6 +12,8 @@ The demo runs the deterministic 3-way match on fixtures. Tests drive the agent l
 
 ## Deploy
 
+For the phase 1 demo (local invoices, dashboard approvals), follow `docs/deploy-aws.md`.
+
 See `infra/bootstrap/README.md` first. Deployment takes two applies, because images need a registry:
 
 1. Apply with `agent_image_uri` and `mcp_image_uri` empty. This creates network, Aurora,

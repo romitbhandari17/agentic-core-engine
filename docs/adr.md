@@ -201,3 +201,34 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   static data, labelled as a preview. No backend code.
 - Consequences: The support pack, its connectors and its figures do not exist. Keep the preview labels
   until they are built.
+
+## ADR-023: Customer support shown as a built pack
+- Date: 2026-12-28
+- Status: Proposed
+- Context: The owner wants both agents presented the same way in the dashboard. Replaces the labelling
+  rule in ADR-022.
+- Change: In `ui/index.html`, removed the preview banner and the preview and planned labels. The overview
+  counts two agent packs and all connectors and tools. Support connectors are marked "Sample data".
+- Consequences: The support pack and its connectors still have no code in `packs/` or `mcp_servers/`;
+  the dashboard does not say so.
+
+## ADR-024: Phase 1 on AWS with local invoices and dashboard approvals
+- Date: 2026-12-28
+- Status: Proposed
+- Context: The owner wants the AP agent running on AWS at low cost, with invoices from a local folder and
+  approval on the dashboard. Email and chat channels come later.
+- Change: Added the `ui` approval channel (now used by the AP pack), `scripts/dashboard.py`,
+  `scripts/process_inbox.py`, Zoho token and data check scripts, and sample invoices. `self.tfvars` uses
+  live Zoho and pauses Aurora when idle. With deletion protection off, destroy removes files, images and
+  secrets. Search retries while the database wakes. Sample GSTINs now have valid check digits.
+  Commands are in `docs/deploy-aws.md`.
+- Consequences: The dashboard is local only and trusts whoever can use the computer. Nothing notifies an
+  approver. Dispute emails are drafted, not sent. Not yet deployed or run against real Zoho.
+
+## ADR-025: Deploy through HCP Terraform
+- Date: 2026-12-28
+- Status: Proposed
+- Context: The owner deploys through TFE, connected to GitHub, not from a laptop.
+- Change: Rewrote `docs/deploy-aws.md` for that flow. The deploy role can now empty `agent-os-*`
+  buckets, so destroy works with files present. Extends ADR-024.
+- Consequences: Images are still built and pushed by hand. Existing bootstrap stacks must be updated.
