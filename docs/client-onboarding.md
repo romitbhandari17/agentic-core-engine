@@ -186,3 +186,47 @@ agreement first.
 1. Set `deletion_protection = false` in `acme.tfvars`, push and apply.
 2. In the workspace: **Settings**, **Destruction and Deletion**, **Queue destroy plan**.
 3. The client deletes the CloudFormation stack. Do this last, because the destroy needs its role.
+
+---
+
+# Planned: subscription licence (not built)
+
+Internal note, to revisit. **Nothing here works yet:** the engine does not check any licence today.
+
+Goal: stop new processing if a client stops paying the monthly subscription.
+
+## How it would work
+
+1. We keep a private signing key that never leaves our side.
+2. Each paid month we issue a licence: client name and expiry date, signed with that key.
+3. The licence goes into the client's workspace as a variable, such as `license_key`, then apply.
+4. The engine holds only the public key, so it can check a licence but cannot create one.
+
+| Licence state | Behaviour |
+|---|---|
+| Valid | Works normally |
+| Expires within 7 days | Works, with a warning on the dashboard and in logs |
+| Expired, within a 14-day grace period | Works, with a stronger warning |
+| Past the grace period | Refuses new invoices. Data and past records stay readable; nothing is deleted |
+
+## Limit
+
+It deters but cannot force. The engine runs in the client's AWS account, so an administrator there
+could remove the check and rebuild the image. The contract is what enforces payment.
+
+| Option | Strength | Trade-off |
+|---|---|---|
+| Signed licence | Stops casual non-payment | Can be patched out |
+| Also check our licence server | We can cut off early | Needs internet access; our outage must not stop their work |
+| We host the engine | Real control | Their invoices pass through our account |
+
+Start with the signed licence.
+
+## To do when we build it
+
+- [ ] Put the expiry and grace behaviour in the client contract. No hidden off switch.
+- [ ] Licence check in `core/`
+- [ ] Script to issue licences; keep the private key outside this repository
+- [ ] Terraform variable `license_key`
+- [ ] Dashboard warning
+- [ ] Rebuild each client's image once; renewals then need only a variable change and apply

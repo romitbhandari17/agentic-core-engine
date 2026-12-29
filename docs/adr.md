@@ -312,3 +312,21 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   bill or email shows as "Needs manual review". Model reasoning tags are hidden. The Activity summary lists
   the findings as points; the dispute email and bill details appear only under Approvals.
 - Consequences: A page change only; no image rebuild or apply.
+
+## ADR-035: Subscription licence for client deployments
+- Date: 2026-12-29
+- Status: Proposed (not built)
+- Context: The owner wants to stop the product running for clients who do not pay.
+- Change: Noted the design in `docs/client-onboarding.md`: a signed licence with an expiry date and grace
+  period. No code change.
+- Consequences: A deterrent only, since the engine runs in the client's account. The behaviour belongs in
+  the contract.
+
+## ADR-036: Visual refresh of the dashboard
+- Date: 2026-12-29
+- Status: Proposed
+- Context: The owner found the dashboard flat.
+- Change: Added styles to `ui/index.html` for depth, colour, tables and the approval cards and buttons.
+  Removed the "Built" badges from the agent cards on
+  Overview. Behaviour is unchanged.
+- Consequences: A page change only; no image rebuild or apply.

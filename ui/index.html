@@ -57,6 +57,42 @@ nav button[aria-selected=true]{background:var(--brand);color:#fff;font-weight:60
 .summary,#pending-note{white-space:pre-wrap}
 .note{font-size:13px;border-left:3px solid var(--accent);padding-left:10px}
 pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px}
+
+/* Visual polish: depth, colour and spacing on top of the base styles. */
+body{background:radial-gradient(900px 420px at 0% 0%,color-mix(in srgb,var(--brand) 12%,transparent),transparent),
+  radial-gradient(900px 420px at 100% 10%,color-mix(in srgb,#7c5cf0 12%,transparent),transparent),var(--bg);background-attachment:fixed}
+header{background:radial-gradient(600px 260px at 85% -20%,rgba(255,255,255,.22),transparent),
+  linear-gradient(120deg,#0b1a33,#1d4f91 55%,#6a4ce2);padding:40px 16px 56px}
+header h1{font-size:34px;font-weight:750;letter-spacing:-.025em}
+nav{margin-top:-26px;border-radius:999px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px rgba(16,24,40,.12)}
+nav button{border-radius:999px;transition:background .15s,color .15s}
+nav button[aria-selected=true]{background:linear-gradient(120deg,var(--brand),#6a4ce2);box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 40%,transparent)}
+section{border-radius:18px;padding:26px}
+h2{font-size:19px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:5px;height:18px;border-radius:99px;background:linear-gradient(var(--accent),#6a4ce2);flex:none}
+.tile,.step,.card{border-radius:14px;transition:transform .15s,box-shadow .15s}
+.tile,.step{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 9%,var(--card)),var(--card) 70%)}
+.tile:hover,.step:hover,.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,40,.12)}
+.tile b{font-size:34px;font-weight:750;letter-spacing:-.02em;color:var(--accent)}
+th{background:var(--soft);white-space:nowrap}
+th:first-child{border-radius:8px 0 0 8px}th:last-child{border-radius:0 8px 8px 0}
+th,td{padding:12px}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pill{font-weight:600;padding:3px 11px}
+button.go,.switch button{transition:transform .12s,box-shadow .12s}
+button.go:hover,.switch button:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+#pending{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+#pending-list>div{border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:14px;padding:4px 18px 18px;margin-top:14px;background:var(--card)}
+#pending-list>div pre{margin-top:14px}
+button.approve,button.reject{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;padding:8px 22px;margin-right:10px;border:1px solid;transition:filter .12s,transform .12s}
+button.approve{background:#087f1d;border-color:#087f1d;color:#fff}
+button.reject{background:transparent;border-color:var(--bad);color:var(--bad)}
+button.approve:hover,button.reject:hover{filter:brightness(1.12);transform:translateY(-1px)}
+button.approve:disabled,button.reject:disabled{opacity:.5;cursor:wait;transform:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.tile:hover,.step:hover,.card:hover{transform:none}}
+@media (max-width:700px){nav{border-radius:18px}}
 </style>
 </head>
 <body>
@@ -394,7 +430,7 @@ for (const p of DATA.packs){
   card.style.setProperty("--c", p.id === "customer_support" ? "#6a4ce2" : "var(--brand)");
   const go = make("button", "View workflow →", "go");
   go.addEventListener("click", () => { selectPack(p.id); history.replaceState(null, "", "#agents"); openTab("agents"); scrollTo(0, 0); });
-  card.append(make("h3", p.name), make("span", "✓ Built", "pill good"), make("p", p.description), go);
+  card.append(make("h3", p.name), make("p", p.description), go);
 }
 
 function selectPack(id){
@@ -677,7 +713,7 @@ function drawPending(pending){
     if (note && !card.actions.some(a => a.tool_name === "draft_vendor_dispute_email")) box.append(make("p", note, "summary"));
     box.append(make("pre", card.actions.map(describe).join("\n\n")));
     for (const [label, approve] of [["Approve", true], ["Reject", false]]){
-      const button = box.appendChild(make("button", label));
+      const button = box.appendChild(make("button", label, approve ? "approve" : "reject"));
       button.addEventListener("click", () => decide(card.approval_id, approve));
     }
     return box;
