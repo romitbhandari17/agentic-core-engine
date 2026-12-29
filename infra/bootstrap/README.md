@@ -1,7 +1,8 @@
 # Onboarding a client account
 
 1. Deploy `bootstrap-tfe-role.yml` as a CloudFormation stack **in the region you will deploy to**, with
-   `TFEOrganization` and `ClientName`. Copy the `DeployRoleArn` output.
+   `TFEOrganization`, `ClientName` and `OperatorPrincipalArn` (who may use the operator role from a
+   laptop). Copy the `DeployRoleArn` and `OperatorRoleArn` outputs.
 2. Create a workspace named exactly `agent-os-<ClientName>` (the role trusts only that name),
    with Working Directory `infra`. Connect it to Git so the whole repository is uploaded:
    the stack reads files from `core/` and `mcp_servers/`.
@@ -10,5 +11,4 @@
    `environments/*.tfvars` by itself; copy the values into the workspace, or set the environment
    variable `TF_CLI_ARGS_plan=-var-file=environments/<file>.tfvars`.
 
-`../../docs/client-onboarding-steps.txt` calls the first workspace `agent-os-client-self` while using
-`ClientName=self`. Use `agent-os-self`.
+The full process is in `../../docs/client-onboarding.md`.

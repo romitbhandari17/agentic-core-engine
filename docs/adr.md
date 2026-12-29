@@ -240,3 +240,75 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   gateway was created before its role could use the KMS key.
 - Change: The default Aurora version is now 16.8. The gateway waits for its KMS policy, plus 30 seconds.
 - Consequences: A first apply takes about 30 seconds longer. Not yet confirmed by a successful apply.
+
+## ADR-027: One command to build and push images
+- Date: 2026-12-28
+- Status: Proposed
+- Context: Building took several commands to read the repository addresses and pass them to the script.
+- Change: `scripts/build_and_push.sh` takes only an optional tag. It reads the addresses from Terraform
+  outputs and checks the AWS sign-in and Docker first. `docs/deploy-aws.md` is updated, including which
+  AWS sign-in to use on a laptop.
+- Consequences: The script needs Terraform connected to the workspace. Repository addresses can no
+  longer be passed as arguments.
+
+## ADR-028: One command to load the rate cards
+- Date: 2026-12-28
+- Status: Proposed
+- Context: Loading the rate cards and approval policy took a long multi-line command.
+- Change: Added `scripts/load_rate_cards.sh`, which uploads them, starts the sync and waits for it.
+  It uses the deployment's region. `docs/deploy-aws.md` is updated.
+- Consequences: It loads only the AP sample documents, for tenant `self`.
+
+## ADR-029: One repository and workspace per client
+- Date: 2026-12-28
+- Status: Proposed
+- Context: The owner is considering a separate GitHub project and workspace for each client, for custom
+  changes.
+- Change: Added `docs/client-onboarding.md`, with each client repository taking engine updates from the
+  main one. `CLIENT_NAME` sets the tenant in the local scripts, and `load_rate_cards.sh` accepts a
+  folder. `docs/deploy-aws.md` explains when to rebuild images.
+- Consequences: Engine updates must be merged into each client repository. Client copies lack the tests,
+  which git ignores. The process has not been run for a client account.
+
+## ADR-030: Operator role for laptop steps
+- Date: 2026-12-29
+- Status: Proposed
+- Context: Clients may not give administrator access, and the deploy role works only from HCP Terraform.
+- Change: `bootstrap-tfe-role.yml` also creates `AgentOS-Operator-<client>`; `OperatorPrincipalArn` is required.
+  It can push images, upload documents and invoices, run the agent and read its logs. The onboarding
+  guide uses it.
+- Consequences: The operator can see business data in logs and records, and can approve actions. Not yet
+  created or tested in AWS. Entering secrets stays with the client.
+
+## ADR-031: Onboarding guide as a single ordered process
+- Date: 2026-12-29
+- Status: Proposed
+- Context: Onboarding must run smoothly, without going back to the client repeatedly.
+- Change: Rewrote `docs/client-onboarding.md`: one request collects everything from the client, the
+  exchanged values are listed, and each step ends with a check. Step 2 says which laptop profile to use. Extends ADR-029 and ADR-030.
+- Consequences: Not yet run from start to end; rehearse it before the first client.
+
+## ADR-032: Shorter onboarding guide
+- Date: 2026-12-29
+- Status: Proposed
+- Context: The owner found the onboarding guide too detailed.
+- Change: Cut `docs/client-onboarding.md` to the essential steps. Removed the sections on Slack setup,
+  later changes, engine updates and removing a client. Supersedes the detail added in ADR-031.
+- Consequences: Those tasks are no longer documented for clients.
+
+## ADR-033: Advanced client steps in the onboarding guide
+- Date: 2026-12-29
+- Status: Proposed
+- Context: The owner wants the removed topics kept in the same guide.
+- Change: Added an "Advanced client steps" section to `docs/client-onboarding.md`: Slack approvals, later
+  changes, engine updates and removing a client. Updates ADR-032.
+- Consequences: The Slack and removal steps have not been run.
+
+## ADR-034: Show each result's summary on the dashboard
+- Date: 2026-12-29
+- Status: Proposed
+- Context: The agent's summaries appeared in the terminal but not on the dashboard.
+- Change: The Activity table in `ui/index.html` shows the invoice number and summary. A mismatch with no
+  bill or email shows as "Needs manual review". Model reasoning tags are hidden. The Activity summary lists
+  the findings as points; the dispute email and bill details appear only under Approvals.
+- Consequences: A page change only; no image rebuild or apply.

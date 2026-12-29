@@ -14,6 +14,13 @@ Parameters:
   ClientName:
     Type: String
     Description: Short client identifier (e.g., self, acme). Must match workspace agent-os-<ClientName>.
+  OperatorPrincipalArn:
+    Type: String
+    Description: >
+      Who may use the operator role from a laptop: the ARN of an IAM user or role,
+      e.g. arn:aws:iam::123456789012:user/jane
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:(user|role)/.+'
+    ConstraintDescription: Enter an IAM user or role ARN, not an assumed-role (sts) or root ARN.
 
 Resources:
   # 1. Registers Terraform Enterprise as a trusted OIDC Identity Provider in AWS
@@ -224,7 +231,120 @@ Resources:
                       - lambda.amazonaws.com
                       - ops.apigateway.amazonaws.com
 
+  # 3. Role for the people who run the laptop steps. The name must not start with agent-os-,
+  #    so the deploy role cannot change it.
+  AgentOSOperatorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'AgentOS-Operator-${ClientName}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref OperatorPrincipalArn
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AgentOS-Operator
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: RegistrySignIn
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+
+              - Sid: PushImages
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:InitiateLayerUpload
+                  - ecr:UploadLayerPart
+                  - ecr:CompleteLayerUpload
+                  - ecr:PutImage
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:DescribeImages
+                  - ecr:DescribeRepositories
+                Resource: !Sub 'arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/agent-os-${ClientName}-*'
+
+              - Sid: UploadDocumentsAndInvoices
+                Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub 'arn:aws:s3:::agent-os-${ClientName}-documents-${AWS::AccountId}/knowledge/${ClientName}/*'
+                  - !Sub 'arn:aws:s3:::agent-os-${ClientName}-documents-${AWS::AccountId}/${ClientName}/inbound/*'
+
+              - Sid: IndexDocuments
+                Effect: Allow
+                Action:
+                  - bedrock:StartIngestionJob
+                  - bedrock:GetIngestionJob
+                  - bedrock:ListIngestionJobs
+                  - bedrock:GetKnowledgeBase
+                Resource: !Sub 'arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/*'
+
+              - Sid: RunTheAgent
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: !Sub 'arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/agent_os_*'
+
+              # For the dashboard. Read only: approvals are decided through the agent.
+              - Sid: ReadApprovalsAndAudit
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Scan
+                Resource:
+                  - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/agent-os-${ClientName}-approvals'
+                  - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/agent-os-${ClientName}-audit'
+
+              - Sid: UseTheDataKey
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                Resource: !Sub 'arn:aws:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+                Condition:
+                  ForAnyValue:StringEquals:
+                    'kms:ResourceAliases': !Sub 'alias/agent-os-${ClientName}'
+                  StringEquals:
+                    'kms:ViaService':
+                      - !Sub 's3.${AWS::Region}.amazonaws.com'
+                      - !Sub 'dynamodb.${AWS::Region}.amazonaws.com'
+
+              - Sid: ReadLogs
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogStreams
+                  - logs:GetLogEvents
+                  - logs:FilterLogEvents
+                Resource:
+                  - !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/agent-os-${ClientName}-*'
+                  - !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/*'
+
+              - Sid: Troubleshoot
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogGroups
+                  - cloudtrail:LookupEvents
+                Resource: '*'
+
+              - Sid: InspectFunctions
+                Effect: Allow
+                Action: lambda:GetFunctionConfiguration
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:agent-os-${ClientName}-*'
+
+              - Sid: NeverReadSecrets
+                Effect: Deny
+                Action: secretsmanager:GetSecretValue
+                Resource: '*'
+
 Outputs:
+  OperatorRoleArn:
+    Description: Put this ARN in a local AWS profile as role_arn
+    Value: !GetAtt AgentOSOperatorRole.Arn
   DeployRoleArn:
     Description: Paste this ARN into TFE Workspace Environment Variable TFC_AWS_RUN_ROLE_ARN
     Value: !GetAtt AgentOSTFEDeployRole.Arn

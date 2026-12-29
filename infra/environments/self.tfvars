@@ -9,7 +9,7 @@ mock_erp            = false
 # Live Zoho: set mock_erp = false, fill these in, then put the keys in the erp secret.
 zoho_organization_id     = "60102862591"
 zoho_region              = "in"  # in, com, eu, com.au or jp
-zoho_allow_bill_creation = false # true creates real bills in Zoho Books
+zoho_allow_bill_creation = true # true creates real bills in Zoho Books
 
 deletion_protection = false # also lets "terraform destroy" remove files, images and secrets
 aurora_min_capacity = 0     # database pauses after 10 idle minutes

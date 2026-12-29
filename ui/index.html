@@ -43,6 +43,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:hover{background:var(--soft)}
+td.wrap{white-space:pre-wrap;min-width:320px}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;margin:0 6px 2px 0;background:var(--card);white-space:nowrap}
 .pill{display:inline-block;font-size:12px;border-radius:99px;padding:1px 10px;white-space:nowrap;background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
 .good{--c:var(--good)}.warn{--c:var(--warn)}.bad{--c:var(--bad)}.info{--c:var(--brand)}
@@ -53,6 +54,7 @@ nav button:hover{background:var(--soft);color:var(--ink)}
 nav button[aria-selected=true]{background:var(--brand);color:#fff;font-weight:600}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 [hidden]{display:none!important}
+.summary,#pending-note{white-space:pre-wrap}
 .note{font-size:13px;border-left:3px solid var(--accent);padding-left:10px}
 pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px}
 </style>
@@ -130,7 +132,7 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 <input id="file" type="file" accept=".json,application/json"></label>
 <div class="grid" id="metrics" style="margin-top:14px"></div>
 <div class="scroll" style="margin-top:12px"><table>
-<thead><tr><th>Started (UTC)</th><th>Session</th><th>Status</th><th>AI calls</th><th>Steps</th></tr></thead>
+<thead><tr><th>Started (UTC)</th><th>Invoice / request</th><th>Status</th><th>Summary</th><th>AI calls</th><th>Steps</th></tr></thead>
 <tbody id="runs"></tbody></table></div>
 </section>
 </div>
@@ -356,7 +358,7 @@ const TONE = {"Completed":["good","✓"], "Approved":["good","✓"], "Auto-appro
 const badge = text => make("span", TONE[text][1] + " " + text, "pill " + TONE[text][0]);
 const rows = (body, list) => body.replaceChildren(...list.map(values => {
   const tr = make("tr");
-  values.forEach(v => { const td = tr.appendChild(make("td")); if (Object.hasOwn(TONE, v)) td.appendChild(badge(v)); else td.textContent = v; });
+  values.forEach(v => { const td = tr.appendChild(make("td")); if (Object.hasOwn(TONE, v)) td.appendChild(badge(v)); else { td.textContent = v; if (String(v).includes("\n")) td.className = "wrap"; } });
   return tr;
 }));
 const tableOf = (cols, list) => {
@@ -510,6 +512,35 @@ const SAMPLE = [{"pk": "acme#invoice-1", "sk": "2026-12-24T10:41:50.630293+00:00
 
 const plain = v => v && typeof v === "object" && "S" in v ? v.S : v; // aws dynamodb scan wraps strings
 
+// Some models put their reasoning in the answer; show only the answer.
+const clean = text => String(text || "").replace(/<thinking>[\s\S]*?(<\/thinking>|$)/g, "").trim();
+
+// An action in words, so the approver sees what it is about without reading JSON.
+function describe({tool_name, arguments:args = {}}){
+  if (tool_name === "draft_vendor_dispute_email")
+    return `Dispute email to ${args.vendor_email}\nSubject: ${args.subject}\n\n${args.body}`;
+  if (tool_name === "create_draft_bill")
+    return [`Create bill ${args.invoice_number} against ${args.po_number}`,
+      ...(args.lines || []).map(l => `- ${l.sku}: ${l.quantity} x ${l.unit_price}`),
+      `Freight ${args.freight ?? 0}, tax ${args.tax_amount ?? 0}, total ${args.total_amount}`].join("\n");
+  const {tenant_id, ...rest} = args;
+  return tool_name + "\n" + JSON.stringify(rest, null, 2);
+}
+// The agent's own note, unless it only says that approval is needed.
+const noteOf = card => { const text = clean(card?.summary); return text === "The agent requests approval." ? "" : text; };
+
+// The findings as short points: from the match result, else from the list in the email.
+const issuePoint = ({type, ...fields}) => "- " + [String(type).replaceAll("_", " "),
+  Object.entries(fields).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).join(": ");
+const listed = text => String(text || "").split("\n").map(l => l.trim()).filter(l => /^([-*•]|\d+[.)])\s/.test(l));
+function summarise(run){
+  if (run.issues.length) return run.issues.join("\n");
+  const email = run.actions.find(a => a.tool_name === "draft_vendor_dispute_email");
+  if (email) return listed(email.arguments?.body).join("\n") || "Dispute proposed. The email is under Approvals.";
+  const bill = run.actions.find(a => a.tool_name === "create_draft_bill");
+  return run.reply || (bill ? `Bill for ${bill.arguments?.total_amount} waiting to be created.` : "");
+}
+
 function toRuns(records){
   const items = records.map(r => {
     const item = Object.fromEntries(Object.entries(r).map(([k,v]) => [k, plain(v)]));
@@ -521,16 +552,34 @@ function toRuns(records){
   for (const {pk,sk,kind,detail} of items){
     let run = open.get(pk);
     if (!run || kind === "inbound"){
-      run = {session:pk, started:sk.slice(0,19).replace("T"," "), status:"Incomplete", ai:0, errors:0, auto:false, decision:null, steps:[]};
+      run = {session:pk, started:sk.slice(0,19).replace("T"," "), status:"Incomplete", ai:0, errors:0, auto:false, decision:null, steps:[], invoice:"", issues:[], actions:[], reply:"", mismatch:false, acted:false};
       open.set(pk, run); runs.push(run);
     }
     if (kind === "model_call") run.ai++;
-    if (kind === "tool_call"){ run.steps.push(detail.tool); if (detail.output && detail.output.error) run.errors++; }
+    if (kind === "tool_call"){
+      run.steps.push(detail.tool);
+      if (detail.output && detail.output.error) run.errors++;
+      if (detail.arguments?.invoice_number) run.invoice = String(detail.arguments.invoice_number);
+      if (detail.tool === "match_invoice" && detail.output?.clean_match === false){
+        run.mismatch = true;
+        run.issues = (detail.output.discrepancies || []).map(issuePoint);
+      }
+      if (["create_draft_bill","draft_vendor_dispute_email"].includes(detail.tool)) run.acted = true;
+    }
     if (kind === "retrieval") run.steps.push("search");
     if (kind === "auto_approved") run.auto = true;
-    if (kind === "approval_requested") run.status = "Waiting for approval";
+    if (kind === "approval_requested"){
+      run.status = "Waiting for approval";
+      run.actions = detail.card?.actions || [];
+      run.reply = noteOf(detail.card);
+      run.invoice = run.invoice || String(detail.card?.actions?.[0]?.arguments?.invoice_number || "");
+    }
     if (kind === "approval_decision"){ run.decision = detail.approve ? "Approved" : "Rejected"; run.status = run.decision; }
-    if (kind === "response") run.status = run.decision || (run.auto ? "Auto-approved" : "Completed");
+    if (kind === "response"){
+      // A mismatch that led to no bill or email still needs a person.
+      run.status = run.decision || (run.auto ? "Auto-approved" : run.mismatch && !run.acted ? "Needs manual review" : "Completed");
+      run.reply = clean(detail.text) || run.reply;
+    }
     if (kind === "iteration_limit") run.status = "Needs manual review";
   }
   return runs.reverse();
@@ -547,7 +596,7 @@ function showApprovals(records){
     try { d = JSON.parse(detail || "{}"); } catch {}
     if (kind === "approval_requested"){
       const a = {session:String(pk), at:String(sk).slice(0,19).replace("T"," "), decision:"Waiting", approver:"Not recorded",
-                 actions:(d.card?.actions || []).map(x => x.tool_name).join(", ") || "Not recorded"};
+                 actions:(d.card?.actions || []).map(describe).join("\n\n") || "Not recorded"};
       found.set(pk, a); list.push(a);
     }
     if (kind === "approval_decision" && found.has(pk)){
@@ -579,7 +628,7 @@ function showPack(){
   const support = pack === "customer_support";
   $("upload").hidden = support;
   if (!support) return showActivity(loaded.records, loaded.source);
-  drawActivity(DATA.support.metrics, DATA.support.runs, "SAMPLE DATA with fictional customers. It is not from your account.");
+  drawActivity(DATA.support.metrics, DATA.support.runs.map(([at, id, status, ai, steps]) => [at, id, status, "—", ai, steps]), "SAMPLE DATA with fictional customers. It is not from your account.");
   drawApprovals(["Session","Requested (UTC)","Decision","Proposed action"], DATA.support.approvals);
 }
 
@@ -595,7 +644,7 @@ function showActivity(records, source){
     ["Approved / rejected", count(r => r.decision === "Approved") + " / " + count(r => r.decision === "Rejected")],
     ["Tool errors", runs.reduce((a,r) => a + r.errors, 0)]
   ];
-  drawActivity(tiles, runs.slice(0,100).map(r => [r.started, r.session, r.status, r.ai, r.steps.join(" → ")]),
+  drawActivity(tiles, runs.slice(0,100).map(r => [r.started, r.invoice || r.session, r.status, summarise(r) || "—", r.ai, r.steps.join(" → ")]),
                source + (runs.length > 100 ? " Showing the latest 100." : ""));
 }
 
@@ -623,11 +672,10 @@ function drawPending(pending){
   if (key === shown) return; // keep the buttons steady while nothing changes
   shown = key;
   $("pending-list").replaceChildren(...pending.map(card => {
-    const box = make("div"), actions = card.actions.map(a => {
-      const {tenant_id, ...args} = a.arguments;
-      return a.tool_name + "\n" + JSON.stringify(args, null, 2);
-    });
-    box.append(make("p", card.summary), make("pre", actions.join("\n\n")));
+    const box = make("div"), note = noteOf(card);
+    // The dispute email already lists the reasons, so the note would repeat them.
+    if (note && !card.actions.some(a => a.tool_name === "draft_vendor_dispute_email")) box.append(make("p", note, "summary"));
+    box.append(make("pre", card.actions.map(describe).join("\n\n")));
     for (const [label, approve] of [["Approve", true], ["Reject", false]]){
       const button = box.appendChild(make("button", label));
       button.addEventListener("click", () => decide(card.approval_id, approve));
@@ -645,7 +693,7 @@ async function decide(approval_id, approve){
     const response = await fetch("/api/decide", {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({approval_id, approve})});
     const result = await response.json();
-    $("pending-note").textContent = result.error || result.text || result.status;
+    $("pending-note").textContent = result.error || clean(result.text) || result.status;
   } catch { $("pending-note").textContent = "No answer from the local server. Check the list before trying again."; }
   busy = false; shown = null;
   refresh();

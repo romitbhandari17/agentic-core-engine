@@ -13,12 +13,13 @@ The demo runs the deterministic 3-way match on fixtures. Tests drive the agent l
 ## Deploy
 
 For the phase 1 demo (local invoices, dashboard approvals), follow `docs/deploy-aws.md`.
+For a client's account, follow `docs/client-onboarding.md`.
 
 See `infra/bootstrap/README.md` first. Deployment takes two applies, because images need a registry:
 
 1. Apply with `agent_image_uri` and `mcp_image_uri` empty. This creates network, Aurora,
    Knowledge Base, memory, gateway and ECR repositories.
-2. `scripts/build_and_push.sh <agent_repo_url> <mcp_repo_url>`, set the two image variables, apply again.
+2. `scripts/build_and_push.sh`, set the two image variables it prints, apply again.
 3. In the AWS console, set the `/<client>/hitl/slack_webhook` secret to
    `{"webhook_url": "...", "signing_secret": "..."}` and set the Slack app's Interactivity URL to the
    `slack_interactions_url` output.

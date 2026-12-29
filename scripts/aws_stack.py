@@ -1,6 +1,7 @@
 """Shared by the local scripts: read the deployed stack and call the agent."""
 
 import json
+import os
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -10,7 +11,7 @@ import boto3
 from botocore.config import Config
 
 ROOT = Path(__file__).resolve().parents[1]
-TENANT = "self"
+TENANT = os.getenv("CLIENT_NAME", "self")
 
 
 @lru_cache(maxsize=1)

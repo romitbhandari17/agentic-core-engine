@@ -1,5 +1,7 @@
 # Deploy the AP agent to AWS (phase 1)
 
+This is for your own account. For a client's account, see [client-onboarding.md](client-onboarding.md).
+
 HCP Terraform (TFE) deploys from GitHub. Invoices come from a local folder, approvals happen on a
 local dashboard, bills go to Zoho, and the database pauses when idle. Email intake and sending dispute emails are later phases.
 
@@ -76,8 +78,9 @@ Commit and push to `main`. TFE only sees what is on GitHub.
 ## 4. Set up TFE and apply for the first time
 
 **AWS role (once).** In the AWS console, in `us-east-1`, create a CloudFormation stack from
-`infra/bootstrap/bootstrap-tfe-role.yml` with your TFE organization name and `ClientName` = `self`.
-Copy the `DeployRoleArn` output. If the stack already exists, **update** it with this file.
+`infra/bootstrap/bootstrap-tfe-role.yml` with your TFE organization name, `ClientName` = `self` and
+`OperatorPrincipalArn` = the ARN of the IAM user or role you use on your laptop. Copy the
+`DeployRoleArn` and `OperatorRoleArn` outputs. If the stack already exists, **update** it with this file.
 
 **Workspace.** In HCP Terraform, create it with these settings:
 
@@ -123,14 +126,24 @@ aws secretsmanager put-secret-value --secret-id /self/erp/credentials --secret-s
 
 TFE does not build images, so do this from your laptop:
 
+Before the first build:
+
+- The apply in step 4 has succeeded, so the two image repositories exist.
+- Terraform is connected to the workspace (**Connect your laptop**, step 4).
+- You are signed in to AWS with `aws login`, in the account you deployed into. Use your own
+  administrator sign-in, not the deploy role: only HCP Terraform can assume that role.
+  The operator role from step 4 also works for building, loading documents and the demo, but not
+  for storing secrets.
+  To keep it in a separate profile, run `aws login --profile agent-os`, then
+  `export AWS_PROFILE=agent-os` in each terminal.
+- Docker Desktop is running.
+
 ```bash
-TAG=v1   # use a new tag every time: v2, v3, ...
-AGENT_REPO=$(terraform -chdir=infra output -raw agent_ecr_repository_url)
-MCP_REPO=$(terraform -chdir=infra output -raw mcp_ecr_repository_url)
-scripts/build_and_push.sh "$AGENT_REPO" "$MCP_REPO" "$TAG"
-echo "agent_image_uri = $AGENT_REPO:$TAG"
-echo "mcp_image_uri   = $MCP_REPO:$TAG"
+scripts/build_and_push.sh          # or give a tag: scripts/build_and_push.sh v2
 ```
+
+The script reads the repository addresses from Terraform and prints `agent_image_uri` and
+`mcp_image_uri`. Each tag can be used only once; the default is the current date and time.
 
 In the workspace, add those two as **Terraform variables**, then start a run and apply it. This
 creates the agent runtime and the tool Lambdas.
@@ -138,19 +151,53 @@ creates the agent runtime and the tool Lambdas.
 After a code change: push, build with a new tag, update both variables, apply. A push that only
 changes `core/` or `mcp_servers/` may not start a run by itself; start one by hand.
 
+### When to rebuild the images
+
+An image is a packaged copy of the code. AWS runs that copy, not the files on GitHub or your laptop.
+
+| Image | Runs | Contains |
+|---|---|---|
+| Agent | The agent | `core/`, `mcp_servers/`, `packs/`, `pyproject.toml`, `Dockerfile.agent` |
+| MCP | The tools, such as the Zoho calls | `mcp_servers/`, `Dockerfile.mcp` |
+
+| You changed | What to do |
+|---|---|
+| Anything listed in the table above | Push, `scripts/build_and_push.sh`, update both variables, apply |
+| Terraform files in `infra/` | Push and apply |
+| Rate cards or approval policy | `scripts/load_rate_cards.sh` |
+| Scripts you run locally, such as the dashboard | Run it again |
+| Docs | Nothing |
+
+Each variable names one exact build (`<repository>:<tag>`). Terraform updates AWS only when that text
+changes, and a tag cannot be reused.
+
 Load the rate cards and approval policy:
 
 ```bash
-mkdir -p build/rate_cards
-cp packs/ap_reconciliation/sample_docs/*.md build/rate_cards/
-.venv/bin/python scripts/ingest_documents.py build/rate_cards \
-  --bucket "$(terraform -chdir=infra output -raw documents_bucket)" \
-  --tenant self --domain ap_contracts \
-  --kb-id "$(terraform -chdir=infra output -raw knowledge_base_id)" \
-  --data-source-id "$(terraform -chdir=infra output -raw data_source_id)"
+scripts/load_rate_cards.sh
 ```
 
-Wait for the sync to finish (Bedrock console, Knowledge Bases, data source) before step 6.
+It waits until the documents are searchable. Run it again only if you change one of them, or after
+destroying and rebuilding the stack.
+
+you'll see the files in S3 under knowledge/self/ap_contracts/. Each has a small .metadata.json beside it that labels it with the tenant and domain.
+
+The chunks are in Aurora, in the table bedrock_integration.bedrock_kb. To see them:
+
+In the AWS console (us-east-1), open RDS → Query Editor.
+Connect with:
+Cluster: agent-os-self
+
+Authentication: Connect with a Secrets Manager ARN. Use the cluster's master secret, shown on the cluster's Configuration tab.
+
+Database: agentos
+
+Run:
+SELECT metadata, chunks
+FROM bedrock_integration.bedrock_kb
+LIMIT 20;
+
+Each row is one chunk: chunks holds the text, embedding the vector (long, so I left it out), and the metadata columns say which file and tenant it came from.
 
 ## 6. Run the demo
 
@@ -167,13 +214,24 @@ Terminal 2 (replace the PO numbers with yours, in the order of the table in step
 .venv/bin/python -m scripts.process_inbox
 ```
 
+Command	What it does
+
+scripts.dashboard	
+#### Starts a web page on your laptop where you see results and approve or reject. Leave it running.
+
+scripts.make_sample_invoices --po ...	
+#### Creates three fake vendor invoices in inbox/, matched to your three Zoho purchase orders
+
+scripts.process_inbox	
+#### Sends each invoice in inbox/ to the agent running in AWS and prints its answer
+
 | Invoice | Expected |
 |---|---|
 | BF/24-25/101, 7,280 | Bill created in Zoho without approval |
 | BF/24-25/102, 14,460 | Waits on the dashboard; approve to create the bill |
 | DP-778, 27,050 | Price and short receipt; approve to draft the dispute email (not sent) |
 
-Put your own PDFs or images in `inbox/` to have the AI model read them. `--watch` keeps checking the
+Put your own PDFs or images in `../inbox2` to have the AI model read them. `--watch` keeps checking the
 folder. `--rerun` processes a file again.
 
 ## Pausing and removing
