@@ -61,7 +61,7 @@ refused. In private network mode the connector needs internet egress (NAT).
 ## Not in Phase 1
 
 - Live email sending (mock only). Live Zoho is written but not yet run against a real account.
-- SES receipt wiring: `core/channels/email_adapter.py` normalizes messages, but nothing calls it yet.
+- Email intake is built but not yet run in AWS; see `docs/email-setup.md`.
 - Textract / Step Functions ingestion (invoices are read directly by the extraction model).
 - Teams button callbacks (Teams cards are notification only; approve through the IAM API).
 - Voice bridge and the ops-debugging pack.

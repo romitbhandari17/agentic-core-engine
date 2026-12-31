@@ -369,3 +369,44 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   message is now the ticket: the engine sets `ticket_id` from the session, and `get_ticket` is removed. The
   dashboard shows each agent's own records and pending approvals. Updates ADR-038.
 - Consequences: Not run against AWS. The sender in a ticket file is trusted. Orders are still sample data.
+
+## ADR-041: Plain-language support records on the dashboard
+- Date: 2026-12-31
+- Status: Proposed
+- Context: Support activity had no summary, and approvals showed raw tool names and JSON.
+- Change: In `ui/index.html`, support summaries are built from tool results, approval cards read as
+  sentences, and Activity shows the ticket number.
+- Consequences: A page change only; no image rebuild or apply.
+
+## ADR-042: Email intake through SES
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner wants email ingestion, keeping the client's mailbox as it is, including addresses shared
+  with another app.
+- Change: Added `core/channels/email_router.py`, `infra/modules/email` (SES rule, mail bucket, table, Lambda),
+  `email_*` variables, a KMS key policy for SES, a held-email list on the dashboard, operator permissions in
+  the bootstrap and `docs/email-setup.md`. The router is standalone (standard library and boto3) so Terraform
+  can zip it; `email_adapter.py` stays unused. Unverified senders (no DMARC pass) are held. Rate cards and
+  policies always need approval. Subject filters allow a shared address.
+- Consequences: Offline tests and `terraform test` only. Off by default. No notifications, no retention rule
+  and no outgoing email. Update the bootstrap stack for the operator role.
+
+## ADR-043: One email address for several agents
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner wants invoices and support on one address, separated by configurable subject words.
+- Change: `email_router.py` picks the agent by `email_subject_filters` among those sharing the address; one
+  without a filter takes the rest. Unclear mail is held, and the dashboard offers either agent. The SES rule
+  lists each address once. Updated `docs/email-setup.md`. Extends ADR-042.
+- Consequences: Not run in AWS. Needs an apply; no image rebuild for this change alone.
+- Also: added `email_keywords` (invoice, rate_card, sop) from the design note, which ADR-042 had left
+  hard-coded. This part needs no image rebuild either.
+
+## ADR-044: Email failure and dashboard tests
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner asked for the missing email and dashboard tests.
+- Change: Added router failure tests and `tests/unit/test_dashboard.py`. Fixed a bug they found: an email
+  with an unknown character set crashed the router before it was recorded. Any email that cannot be read is
+  now held.
+- Consequences: Offline only. `tests/` is no longer in `.gitignore`, so the tests can be committed.

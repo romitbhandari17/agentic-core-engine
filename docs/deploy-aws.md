@@ -294,6 +294,10 @@ My kettle from order SO-5512 arrived damaged. Please refund it.
 `--watch` keeps checking the folder. `--rerun` processes a file again. An order gets one refund or one
 replacement, so a rerun after an approved refund reports a duplicate.
 
+## 8. Email intake
+
+See [email-setup.md](email-setup.md) for the settings, the client's DNS records and mail forwarding.
+
 ## Pausing and removing
 
 **Pause (automatic).** The database pauses after 10 idle minutes. The first request afterwards waits

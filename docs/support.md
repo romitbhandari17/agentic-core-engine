@@ -68,18 +68,16 @@ Email or helpdesk tickets are the simpler first channel, because customers do no
 | Real model behaviour | Not tested |
 | Support records and approvals on the dashboard | Built, not run against AWS |
 | Sending tickets from `support_inbox/` to a deployed agent | Built, not run against AWS |
-| Email ingestion of tickets | Not built |
+| Email ingestion of tickets | Built, not run against AWS ([email-setup.md](email-setup.md)) |
 | Real helpdesk, order system, email sending, chat | Not built |
 
 ## Running it
 
 Steps are in [deploy-aws.md](deploy-aws.md), section 7.
 
-## Later: email ingestion
+## Email
 
-Email would replace the folder: the sender becomes `actor_id` and the message becomes the ticket. It must
-verify the sender (SPF and DKIM), and keep replies in the same `session_id` as the first email. The current
-email adapter starts a new session for each message.
+See [email-setup.md](email-setup.md). The sender becomes `actor_id`, and replies keep the same `session_id`.
 
 Code: `packs/customer_support/`, `mcp_servers/helpdesk/`, `mcp_servers/order_system/`,
 `scripts/process_support_inbox.py`. Sample tickets are in `packs/customer_support/sample_tickets/`.

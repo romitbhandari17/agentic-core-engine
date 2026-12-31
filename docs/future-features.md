@@ -4,6 +4,9 @@ Ideas to revisit. **Nothing here is built unless it says so.**
 
 ## Automatic email ingestion
 
+**Built (ADR-042), not yet run in AWS. Current behaviour and settings are in [email-setup.md](email-setup.md); the
+design below is the original note.**
+
 Invoices, rate cards and SOPs arrive by email and are processed without anyone running a script.
 `core/channels/email_adapter.py` already turns an email into an agent request, but nothing calls it yet.
 

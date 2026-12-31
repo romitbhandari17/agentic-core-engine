@@ -90,8 +90,6 @@ terraform.rc
 
 .claude/
 
-tests/
-
 # Invoices and tickets dropped for processing
 inbox/
 support_inbox/

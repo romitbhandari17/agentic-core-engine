@@ -124,3 +124,59 @@ module "byoc_iam" {
   name           = local.name
   principal_arns = var.support_principal_arns
 }
+
+# SES may encrypt stored mail with the customer key. The first statement keeps the default access.
+data "aws_caller_identity" "current" {}
+
+resource "aws_kms_key_policy" "email" {
+  count  = var.email_ingest_enabled ? 1 : 0
+  key_id = aws_kms_key.main.key_id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "AccountAccess"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid       = "SesWritesMail"
+        Effect    = "Allow"
+        Principal = { Service = "ses.amazonaws.com" }
+        Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource  = "*"
+        Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+      },
+    ]
+  })
+}
+
+# Email intake, once the agent is deployed.
+module "email" {
+  count  = var.email_ingest_enabled && var.agent_image_uri != "" ? 1 : 0
+  source = "./modules/email"
+
+  name               = local.name
+  client_name        = var.client_name
+  region             = var.aws_region
+  force_delete       = !var.deletion_protection
+  kms_key_arn        = aws_kms_key.main.arn
+  domain             = var.email_domain
+  addresses          = var.email_addresses
+  allowed_senders    = var.email_allowed_senders
+  subject_filters    = var.email_subject_filters
+  keywords           = var.email_keywords
+  require_dmarc      = var.email_require_dmarc
+  rule_set_name      = var.email_rule_set_name
+  create_identity    = var.email_create_identity
+  model_id           = var.extraction_model_id == "" ? "amazon.nova-lite-v1:0" : var.extraction_model_id
+  agent_runtime_arn  = module.agentcore.runtime_arn
+  documents_bucket   = module.bedrock_kb.bucket_name
+  knowledge_base_id  = module.bedrock_kb.knowledge_base_id
+  knowledge_base_arn = module.bedrock_kb.knowledge_base_arn
+  data_source_id     = module.bedrock_kb.data_source_id
+
+  depends_on = [aws_kms_key_policy.email]
+}

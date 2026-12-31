@@ -225,7 +225,7 @@ The model never sees or sets `tenant_id`; the engine writes it on every tool cal
 builds, a real deployment and real model behaviour are untested.
 
 **Not built yet:** live Zoho and email, SES intake, Textract ingestion, Teams buttons, voice, and the
-ops-debugging pack. Customer support (ADR-038) uses sample data only. Its flow is in [support.md](support.md).
+ops-debugging pack. Customer support (ADR-038) uses sample data only. Its flow is in [support.md](support.md). Email intake (`core/channels/email_router.py`, `infra/modules/email`) is in [email-setup.md](email-setup.md).
 
 **Limits to know about:**
 

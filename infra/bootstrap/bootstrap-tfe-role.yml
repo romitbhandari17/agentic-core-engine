@@ -83,6 +83,7 @@ Resources:
                   - s3:CreateBucket
                   - s3:DeleteBucket
                   - s3:PutBucketPolicy
+                  - s3:DeleteBucketPolicy
                   - s3:PutBucketVersioning
                   - s3:PutEncryptionConfiguration
                   - s3:PutBucketPublicAccessBlock
@@ -299,6 +300,18 @@ Resources:
                 Resource:
                   - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/agent-os-${ClientName}-approvals'
                   - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/agent-os-${ClientName}-audit'
+                  - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/agent-os-${ClientName}-mail'
+
+              # Held emails: open attachments and send the decision.
+              - Sid: ReadHeldMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:aws:s3:::agent-os-${ClientName}-mail-${AWS::AccountId}/*'
+
+              - Sid: DecideHeldMail
+                Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:agent-os-${ClientName}-mail'
 
               - Sid: UseTheDataKey
                 Effect: Allow

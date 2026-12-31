@@ -17,3 +17,25 @@ aurora_min_capacity = 0     # database pauses after 10 idle minutes
 # Models for this client. These override the pack's manifest.yaml.
 primary_model_id    = "amazon.nova-lite-v1:0" # fallback reasoning
 extraction_model_id = "amazon.nova-lite-v1:0" # reads invoices the rules cannot
+
+email_ingest_enabled  = true
+email_domain          = "appicenter.in"
+
+email_addresses = {
+  invoices = "info@appicenter.in"
+  support  = "info@appicenter.in"
+}
+
+# Allowed subjects: these go to invoices, everything else to support
+email_subject_filters = {
+  invoices = ["invoice", "bill"]
+}
+
+# Optional: words that decide the document type
+email_keywords = {
+  invoice   = ["invoice", "tax invoice", "bill"]
+  rate_card = ["rate card", "price list"]
+  sop       = ["sop", "policy", "procedure", "faq"]
+}
+
+email_allowed_senders = { invoices = ["romitbhandari17@gmail.com"] }

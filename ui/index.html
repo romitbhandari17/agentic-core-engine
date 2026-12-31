@@ -173,6 +173,12 @@ behind AgentCore Gateway, and a pack can use only the tools it lists. The engine
 </section>
 </div>
 <div role="tabpanel" id="approvals" aria-labelledby="tab-approvals" hidden>
+<section id="mail" hidden>
+<h3>Emails waiting for a person</h3>
+<p class="mute">Open the attachment before you approve. A sender can be faked.</p>
+<div id="mail-list"></div>
+<p id="mail-note" aria-live="polite"></p>
+</section>
 <section id="pending" hidden>
 <h2>Waiting for your decision</h2>
 <p class="mute" id="pending-note"></p>
@@ -553,7 +559,26 @@ const plain = v => v && typeof v === "object" && "S" in v ? v.S : v; // aws dyna
 const clean = text => String(text || "").replace(/<thinking>[\s\S]*?(<\/thinking>|$)/g, "").trim();
 
 // An action in words, so the approver sees what it is about without reading JSON.
+// Support actions in everyday words.
+const amount = value => Number(value).toLocaleString("en-IN");
+const ACTIONS = {
+  create_refund: a => `Refund ${amount(a.amount)} for order ${a.order_id}`,
+  create_replacement: a => `Send a replacement for order ${a.order_id}`,
+  send_reply: a => `Send this reply: "${a.body}"`
+};
+// What happened, from the result of each support tool.
+function outcome(tool, args, out){
+  if (out.error) return ACTIONS[tool] || tool === "send_status_reply" ? `Could not be done: ${out.error}` : "";
+  if (tool === "send_status_reply" || tool === "send_reply") return `Reply (recorded, not sent): "${out.reply}"`;
+  if (tool === "create_refund") return `Refund of ${amount(out.amount)} recorded for order ${out.order_id}. No money moved.`;
+  if (tool === "create_replacement") return `Replacement recorded for order ${out.order_id}. Nothing shipped.`;
+  if (tool === "escalate_ticket") return `Handed to a person: ${out.escalation}`;
+  if (tool === "check_refund_eligibility" && out.eligible === false) return `No refund or replacement: ${out.reason}`;
+  return "";
+}
 function describe({tool_name, arguments:args = {}}){
+  if (ACTIONS[tool_name]) return [ACTIONS[tool_name](args), args.customer_email && `Customer: ${args.customer_email}`,
+    args.reason && `Reason: ${args.reason}`].filter(Boolean).join("\n");
   if (tool_name === "draft_vendor_dispute_email")
     return `Dispute email to ${args.vendor_email}\nSubject: ${args.subject}\n\n${args.body}`;
   if (tool_name === "create_draft_bill")
@@ -571,6 +596,10 @@ const issuePoint = ({type, ...fields}) => "- " + [String(type).replaceAll("_", "
   Object.entries(fields).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).join(": ");
 const listed = text => String(text || "").split("\n").map(l => l.trim()).filter(l => /^([-*•]|\d+[.)])\s/.test(l));
 function summarise(run){
+  const asked = run.actions.filter(a => ACTIONS[a.tool_name]).map(a => ACTIONS[a.tool_name](a.arguments || {}));
+  const waiting = run.status === "Waiting for approval" ? asked.map(text => "Needs your approval: " + text)
+    : run.status === "Rejected" ? asked.map(text => "Rejected: " + text) : [];
+  if (run.done.length || waiting.length) return [...run.done, ...waiting].join("\n");
   if (run.issues.length) return run.issues.join("\n");
   const email = run.actions.find(a => a.tool_name === "draft_vendor_dispute_email");
   if (email) return listed(email.arguments?.body).join("\n") || "Dispute proposed. The email is under Approvals.";
@@ -589,13 +618,15 @@ function toRuns(records){
   for (const {pk,sk,kind,detail} of items){
     let run = open.get(pk);
     if (!run || kind === "inbound"){
-      run = {session:pk, started:sk.slice(0,19).replace("T"," "), status:"Incomplete", ai:0, errors:0, auto:false, decision:null, steps:[], invoice:"", issues:[], actions:[], reply:"", mismatch:false, acted:false};
+      run = {session:pk, started:sk.slice(0,19).replace("T"," "), status:"Incomplete", ai:0, errors:0, auto:false, decision:null, steps:[], invoice:"", issues:[], actions:[], reply:"", done:[], mismatch:false, acted:false};
       open.set(pk, run); runs.push(run);
     }
     if (kind === "model_call") run.ai++;
     if (kind === "tool_call"){
       run.steps.push(detail.tool);
       if (detail.output && detail.output.error) run.errors++;
+      const line = outcome(detail.tool, detail.arguments || {}, detail.output || {});
+      if (line) run.done.push(line);
       if (detail.arguments?.invoice_number) run.invoice = String(detail.arguments.invoice_number);
       if (detail.tool === "match_invoice" && detail.output?.clean_match === false){
         run.mismatch = true;
@@ -693,7 +724,7 @@ function showActivity(records, source){
     ["Approved / rejected", count(r => r.decision === "Approved") + " / " + count(r => r.decision === "Rejected")],
     ["Tool errors", runs.reduce((a,r) => a + r.errors, 0)]
   ];
-  drawActivity(tiles, runs.slice(0,100).map(r => [r.started, r.invoice || r.session, r.status, summarise(r) || "—", r.ai, r.steps.join(" → ")]),
+  drawActivity(tiles, runs.slice(0,100).map(r => [r.started, r.invoice || (pack === "customer_support" ? r.session.replace(/^[^#]*#/, "").replace(/-[0-9a-f]{8}$/, "") : r.session), r.status, summarise(r) || "—", r.ai, r.steps.join(" → ")]),
                source + (runs.length > 100 ? " Showing the latest 100." : ""));
 }
 
@@ -747,6 +778,43 @@ async function decide(approval_id, approve){
   busy = false; shown = null;
   refresh();
 }
+const MAIL_CHOICES = {invoice:"Process as invoice", rate_card:"Add as rate card", policy:"Add as policy", ticket:"Send to support agent"};
+let mailShown = "";
+function drawMail(mail){
+  const key = mail.map(m => m.id + m.status + m.reason).join();
+  $("mail").hidden = !mail.length;
+  if (key === mailShown) return;
+  mailShown = key;
+  $("mail-list").replaceChildren(...mail.map(m => {
+    const box = make("div");
+    box.append(make("pre", `From: ${m.sender}\nSubject: ${m.subject}\nWhy it is here: ${m.reason || "not finished"}`));
+    for (const file of m.files){
+      const link = box.appendChild(make("a", file.name));
+      link.href = file.url;
+      box.append(" ");
+    }
+    box.append(make("br"));
+    const docs = m.kind === "unknown" || m.kind === "ticket" ? ["invoice","rate_card","policy"] : [m.kind];
+    const routes = m.routes || [m.route]; // more than one on a shared address
+    const kinds = [...(routes.some(r => r !== "support") ? docs : []), ...(routes.includes("support") ? ["ticket"] : [])];
+    for (const [label, kind, approve] of [...kinds.map(k => [MAIL_CHOICES[k], k, true]), ["Reject", null, false]]){
+      const button = box.appendChild(make("button", label, approve ? "approve" : "reject"));
+      button.addEventListener("click", () => releaseMail(m.id, approve, kind));
+    }
+    return box;
+  }));
+}
+async function releaseMail(id, approve, kind){
+  for (const b of document.querySelectorAll("#mail-list button")) b.disabled = true;
+  try {
+    const response = await fetch("/api/mail", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({id, approve, kind})});
+    const result = await response.json();
+    $("mail-note").textContent = result.error || result.status;
+  } catch { $("mail-note").textContent = "No answer from the local server. Check the list before trying again."; }
+  mailShown = null;
+  setTimeout(refresh, 5000);
+}
 async function refresh(){
   try {
     const response = await fetch("/api/state");
@@ -755,6 +823,7 @@ async function refresh(){
     live = true;
     loaded = {records: data.records, source: "Live from your AWS account."};
     showPack();
+    drawMail(data.mail || []);
     $("pending").hidden = false;
     if (!busy) drawPending(data.pending.filter(card => card.use_case_id === pack));
   } catch {}

@@ -13,3 +13,4 @@ output "secret_arns" {
   value = { erp = aws_secretsmanager_secret.erp.arn, slack = aws_secretsmanager_secret.slack.arn }
 }
 output "support_role_arn" { value = module.byoc_iam.support_role_arn }
+output "email_dns_records" { value = one(module.email[*].dns_records) }

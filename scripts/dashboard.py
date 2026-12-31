@@ -8,6 +8,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
 from scripts import aws_stack
 
 PORT = 8765
@@ -26,11 +29,49 @@ def scan(kind: str) -> list[dict[str, Any]]:
         pages["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+# Emails that need a person, with short-lived links to their attachments.
+def held_mail() -> list[dict[str, Any]]:
+    try:
+        items = scan("mail")
+    except ClientError as error:  # email intake is off, or the operator role predates it
+        if error.response["Error"]["Code"] in ("ResourceNotFoundException", "AccessDeniedException"):
+            return []
+        raise
+    waiting = [i for i in items if i["status"] in ("HELD", "FAILED")
+               or (i["status"] == "RECEIVED" and time.time() - int(i.get("updated_at", 0)) > 900)]
+    if not waiting:
+        return []
+    s3 = aws_stack.session().client("s3", config=Config(signature_version="s3v4"))
+    account = aws_stack.outputs()["agent_runtime_arn"].split(":")[4]
+    bucket = f"agent-os-{aws_stack.TENANT}-mail-{account}"
+
+    def link(key: str) -> str:  # always a download, never shown in the browser
+        return s3.generate_presigned_url("get_object", ExpiresIn=900, Params={
+            "Bucket": bucket, "Key": key, "ResponseContentDisposition": "attachment"})
+
+    return [{**{k: i.get(k, "") for k in ("id", "route", "status", "kind", "reason", "sender", "subject")},
+             "routes": list(i.get("routes") or [i["route"]]),
+             "received_at": int(i["received_at"]),
+             "files": [{"name": "whole email", "url": link(f"raw/{i['id']}")}]
+                      + [{"name": n, "url": link(f"files/{i['id']}/{n}")} for n in i.get("files", [])]}
+            for i in sorted(waiting, key=lambda i: int(i["received_at"]))]
+
+
+# Hand a person's decision to the mail Lambda. It runs on its own; the list updates when it finishes.
+def release(message_id: str, approve: bool, kind: str | None) -> dict[str, Any]:
+    payload = {"action": "release", "id": message_id, "approve": approve, "kind": kind,
+               "approver": aws_stack.caller()}
+    aws_stack.session().client("lambda").invoke(FunctionName=f"agent-os-{aws_stack.TENANT}-mail",
+                                                InvocationType="Event", Payload=json.dumps(payload).encode())
+    return {"status": "Sent. The list updates when it has been processed."}
+
+
 def state() -> dict[str, Any]:
     pending = [json.loads(item["card"]) for item in scan("approvals")
                if item["status"] == "PENDING" and int(item["expires_at"]) > time.time()]
     records = [{k: item[k] for k in ("pk", "sk", "kind", "detail")} for item in scan("audit")]
-    return {"records": records, "pending": sorted(pending, key=lambda card: card["expires_at"])}
+    return {"records": records, "pending": sorted(pending, key=lambda card: card["expires_at"]),
+            "mail": held_mail()}
 
 
 def decide(approval_id: str, approve: bool) -> dict[str, Any]:
@@ -75,12 +116,14 @@ class Handler(BaseHTTPRequestHandler):
         if (self.headers.get("Host") not in HOSTS or origin not in HOSTS
                 or self.headers.get("Content-Type") != "application/json"):
             return self._json(403, {"error": "forbidden"})
-        if self.path != "/api/decide":
+        if self.path not in ("/api/decide", "/api/mail"):
             return self._json(404, {})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if not isinstance(body.get("approve"), bool):
                 return self._json(400, {"error": "approve must be true or false"})
+            if self.path == "/api/mail":
+                return self._json(200, release(str(body["id"]), body["approve"], body.get("kind")))
             self._json(200, decide(str(body["approval_id"]), body["approve"]))
         except Exception as error:
             self._json(502, {"error": str(error)})

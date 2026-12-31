@@ -164,3 +164,64 @@ variable "deletion_protection" {
   type    = bool
   default = true
 }
+
+variable "email_ingest_enabled" {
+  type        = bool
+  default     = false
+  description = "Receive email through SES. See docs/email-setup.md."
+}
+
+variable "email_domain" {
+  type        = string
+  default     = ""
+  description = "Subdomain that receives the forwarded mail, e.g. ap.acme.com."
+}
+
+variable "email_addresses" {
+  type        = map(string)
+  default     = {}
+  description = "Keys: invoices, documents, support. Values: the address on email_domain."
+  validation {
+    condition     = alltrue([for k in keys(var.email_addresses) : contains(["invoices", "documents", "support"], k)])
+    error_message = "email_addresses keys are invoices, documents and support."
+  }
+}
+
+variable "email_allowed_senders" {
+  type        = map(list(string))
+  default     = {}
+  description = "Per key: addresses or @domains. Empty holds all invoices and documents; support accepts anyone."
+}
+
+variable "email_subject_filters" {
+  type        = map(list(string))
+  default     = {}
+  description = "Per key: take only mail whose subject contains one of these. Empty takes all."
+}
+
+variable "email_require_dmarc" {
+  type    = bool
+  default = true
+}
+
+variable "email_rule_set_name" {
+  type        = string
+  default     = ""
+  description = "The active SES receipt rule set, if the account already has one."
+}
+
+variable "email_create_identity" {
+  type        = bool
+  default     = true
+  description = "false if email_domain is already verified in SES by another app."
+}
+
+variable "email_keywords" {
+  type        = map(list(string))
+  default     = {}
+  description = "Words that mark an email as invoice, rate_card or sop. A key given here replaces its defaults."
+  validation {
+    condition     = alltrue([for k in keys(var.email_keywords) : contains(["invoice", "rate_card", "sop"], k)])
+    error_message = "email_keywords keys are invoice, rate_card and sop."
+  }
+}
