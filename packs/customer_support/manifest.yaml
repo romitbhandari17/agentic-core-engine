@@ -1,0 +1,27 @@
+# Customer support agent. Sample data only: replies, refunds and replacements are recorded, not sent.
+use_case_id: "customer_support"
+version: "1.0.0"
+description: "Answers order questions and asks a person before refunds, replacements and written replies"
+model:
+  primary_model_id: "amazon.nova-lite-v1:0"
+  extraction_model_id: "amazon.nova-lite-v1:0"
+  temperature: 0.0
+rag:
+  knowledge_base_id_env: "BEDROCK_KB_ID"
+  domain_filter: "support_policies"
+  top_k: 5
+  search_type: "HYBRID"
+mcp_servers:
+  - name: "helpdesk"
+    allowed_tools: ["get_ticket", "send_status_reply", "send_reply", "escalate_ticket"]
+  - name: "order_system"
+    allowed_tools: ["get_order", "check_refund_eligibility", "create_refund", "create_replacement"]
+guardrails:
+  bedrock_guardrail_id_env: "BEDROCK_GUARDRAIL_ID"
+  require_human_approval_for_tools:
+    - "send_reply"
+    - "create_refund"
+    - "create_replacement"
+hitl_channel:
+  type: "ui"
+extraction_prompt: "prompts/extraction.md"

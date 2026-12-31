@@ -2,8 +2,8 @@ client_name         = "self"
 aws_region          = "us-east-1"
 create_vpc          = true
 network_mode        = "public" # low cost: no NAT or interface endpoints
-enabled_packs       = ["ap_reconciliation"]
-enabled_mcp_servers = ["erp_zoho", "email_comms"]
+enabled_packs       = ["ap_reconciliation", "customer_support"]
+enabled_mcp_servers = ["erp_zoho", "email_comms", "helpdesk", "order_system"]
 mock_erp            = false
 
 # Live Zoho: set mock_erp = false, fill these in, then put the keys in the erp secret.

@@ -64,8 +64,8 @@ variable "enabled_mcp_servers" {
   type    = list(string)
   default = ["erp_zoho", "email_comms"]
   validation {
-    condition     = alltrue([for s in var.enabled_mcp_servers : contains(["erp_zoho", "email_comms"], s)])
-    error_message = "Phase 1 ships erp_zoho and email_comms only."
+    condition     = alltrue([for s in var.enabled_mcp_servers : contains(["erp_zoho", "email_comms", "helpdesk", "order_system"], s)])
+    error_message = "Allowed servers: erp_zoho, email_comms, helpdesk, order_system."
   }
 }
 

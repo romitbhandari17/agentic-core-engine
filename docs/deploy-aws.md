@@ -234,6 +234,66 @@ scripts.process_inbox
 Put your own PDFs or images in `../inbox2` to have the AI model read them. `--watch` keeps checking the
 folder. `--rerun` processes a file again.
 
+## 7. Add the support agent
+
+Do steps 0, 4 and 5 first. Orders are sample data: nothing is sent to a customer and no money moves.
+
+**a. Enable it** in `infra/environments/self.tfvars`:
+
+```hcl
+enabled_packs       = ["ap_reconciliation", "customer_support"]
+enabled_mcp_servers = ["erp_zoho", "email_comms", "helpdesk", "order_system"]
+```
+
+**b. Deploy it.** Commit and push to `main`, including `packs/customer_support/`, `mcp_servers/helpdesk/` and
+`mcp_servers/order_system/`. Then run `scripts/build_and_push.sh`, update both image variables in the
+workspace and apply.
+
+**c. Load the policies.** This uploads them to S3 and waits until they are indexed in Aurora:
+
+```bash
+scripts/load_support_policies.sh
+```
+
+The files appear under `knowledge/self/support_policies/`. Run it again only if a policy changes.
+
+**d. Run the tickets.**
+
+Terminal 1:
+
+```bash
+.venv/bin/python -m scripts.dashboard      # http://127.0.0.1:8765/#approvals, then choose Customer support
+```
+
+Terminal 2:
+
+```bash
+mkdir -p support_inbox && cp packs/customer_support/sample_tickets/*.txt support_inbox/
+.venv/bin/python -m scripts.process_support_inbox
+```
+
+| Ticket | Expected |
+|---|---|
+| T-3001, damaged kettle | Refund waits on the dashboard |
+| T-3002, where is my order | Status and tracking number recorded without approval |
+| T-3003, broken chair after 30 days | No refund; handed to a person, or a reply waits for approval |
+
+The model chooses the steps, so its results can differ from this table. A written reply always waits for
+approval, including the confirmation after an approved refund.
+
+Your own ticket is a text file in `support_inbox/`, named with the ticket number. The sender must match the
+order's customer in `mcp_servers/order_system/fixtures.json`:
+
+```
+From: asha@example.com
+Subject: Damaged kettle
+
+My kettle from order SO-5512 arrived damaged. Please refund it.
+```
+
+`--watch` keeps checking the folder. `--rerun` processes a file again. An order gets one refund or one
+replacement, so a rerun after an approved refund reports a duplicate.
+
 ## Pausing and removing
 
 **Pause (automatic).** The database pauses after 10 idle minutes. The first request afterwards waits

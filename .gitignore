@@ -92,5 +92,6 @@ terraform.rc
 
 tests/
 
-# Invoices dropped for processing
+# Invoices and tickets dropped for processing
 inbox/
+support_inbox/

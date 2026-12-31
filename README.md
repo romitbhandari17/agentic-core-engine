@@ -64,7 +64,9 @@ refused. In private network mode the connector needs internet egress (NAT).
 - SES receipt wiring: `core/channels/email_adapter.py` normalizes messages, but nothing calls it yet.
 - Textract / Step Functions ingestion (invoices are read directly by the extraction model).
 - Teams button callbacks (Teams cards are notification only; approve through the IAM API).
-- Voice bridge and the support and ops-debugging packs (Phases 2 and 3).
+- Voice bridge and the ops-debugging pack.
+- Customer support runs on sample data only (`python -m scripts.demo_support`): no helpdesk or order system
+  is connected, and it is not enabled in any deployment.
 
 ## Security notes
 

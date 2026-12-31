@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Loads the AP rate cards and approval policy into the Knowledge Base and waits for indexing.
 # Usage: scripts/load_rate_cards.sh [folder]    (default: the sample documents)
-# Set CLIENT_NAME for a client other than "self".
+# Set CLIENT_NAME for a client other than "self", and DOMAIN for another agent's documents.
 set -euo pipefail
 source_dir=${1:-}
 [[ -z $source_dir ]] || source_dir=$(cd "$source_dir" && pwd)
@@ -32,7 +32,7 @@ trap 'rm -rf "$folder"' EXIT
 cp "$source_dir"/*.md "$folder"
 
 result=$("$python" scripts/ingest_documents.py "$folder" --bucket "$bucket" --tenant "${CLIENT_NAME:-self}" \
-  --domain ap_contracts --kb-id "$kb_id" --data-source-id "$data_source_id")
+  --domain "${DOMAIN:-ap_contracts}" --kb-id "$kb_id" --data-source-id "$data_source_id")
 echo "$result"
 job_id=$(echo "$result" | awk '/^ingestion job/ {print $3}')
 

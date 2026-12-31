@@ -21,6 +21,7 @@ from core.schemas.approval import PendingToolCall
 from core.schemas.event import UniversalInboundEvent
 
 SEARCH_TOOL = "search_knowledge_base"
+ENGINE_FIELDS = ("tenant_id", "customer_email", "ticket_id")  # set by the engine, never by the model
 DOCUMENT_FORMATS = {".pdf": "pdf", ".txt": "txt", ".md": "md", ".csv": "csv", ".html": "html"}
 IMAGE_FORMATS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}
 
@@ -200,10 +201,10 @@ class Orchestrator:
 
     @staticmethod
     def _model_schema(spec: ToolSpec) -> dict[str, Any]:
-        """tenant_id is set by the engine, so the model never sees it."""
+        """Fields the engine sets are hidden from the model."""
         schema = dict(spec.input_schema)
-        schema["properties"] = {k: v for k, v in schema.get("properties", {}).items() if k != "tenant_id"}
-        schema["required"] = [k for k in schema.get("required", []) if k != "tenant_id"]
+        schema["properties"] = {k: v for k, v in schema.get("properties", {}).items() if k not in ENGINE_FIELDS}
+        schema["required"] = [k for k in schema.get("required", []) if k not in ENGINE_FIELDS]
         return schema
 
     @staticmethod
@@ -315,6 +316,10 @@ class Orchestrator:
                 arguments = dict(use["input"])
                 if "tenant_id" in spec.input_schema.get("properties", {}):
                     arguments["tenant_id"] = tenant_id  # overrides anything the model sent
+                if "customer_email" in spec.input_schema.get("properties", {}):
+                    arguments["customer_email"] = actor_id  # the sender, so one customer cannot read another's
+                if "ticket_id" in spec.input_schema.get("properties", {}):
+                    arguments["ticket_id"] = session_id  # the model cannot write to another ticket
                 call = PendingToolCall(tool_use_id=use["toolUseId"], tool_name=spec.name,
                                        server_name=spec.server_name, arguments=arguments)
                 if spec.name in guardrails.require_human_approval_for_tools:

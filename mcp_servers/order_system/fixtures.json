@@ -1,0 +1,10 @@
+{
+  "orders": {
+    "SO-5512": {"customer_email": "asha@example.com", "item": "Electric kettle", "total_amount": 2499, "currency": "INR",
+                "status": "delivered", "delivered_days_ago": 2},
+    "SO-5513": {"customer_email": "vikram@example.com", "item": "Desk lamp", "total_amount": 1199, "currency": "INR",
+                "status": "shipped", "tracking": "TRK-88214"},
+    "SO-5514": {"customer_email": "meera@example.com", "item": "Office chair", "total_amount": 7999, "currency": "INR",
+                "status": "delivered", "delivered_days_ago": 30}
+  }
+}

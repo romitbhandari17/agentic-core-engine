@@ -269,15 +269,15 @@ const DATA = {
     ]
   }, {
     name: "Customer support", id: "customer_support", version: "1.0.0",
-    description: "Answers order questions from your policies, and asks a person before any refund or replacement.",
+    description: "Answers order questions and asks a person before refunds, replacements and written replies.",
     settings: [
-      ["Business rules", "Order status and policy questions follow fixed steps; the model handles free text"],
+      ["Business rules", "Refund and replacement limits are checked in code; the model chooses the steps"],
       ["Knowledge domain", "support_policies"],
       ["Connectors", "Helpdesk, Order system, Email"],
-      ["Needs approval", "Refund, replacement order"],
-      ["Automatic without approval", "Replies that only quote order status or policy"],
+      ["Needs approval", "Refund, replacement order, written reply"],
+      ["Automatic without approval", "Order status replies written from order data"],
       ["Hands over to a person", "Complaints, legal threats, or anything the agent is unsure of"],
-      ["Approval channel", "Slack"]
+      ["Approval channel", "This dashboard, run locally"]
     ]
   }],
   flows: {
@@ -287,11 +287,11 @@ const DATA = {
       ["Match", "3-way match of invoice, purchase order and goods receipt."],
       ["Decide", "A clean match up to 10,000 (invoice currency) and within 1% price variance can create a bill automatically."],
       ["Approve", "Otherwise a person approves on the dashboard before a bill is created or a dispute email is drafted."]]},
-    customer_support: {title: "How the support agent handles a ticket", note: "Order status and policy questions follow fixed steps. The model handles free text.", steps: [
+    customer_support: {title: "How the support agent handles a ticket", note: "The model chooses the steps. Code checks ownership and refund rules.", steps: [
       ["Receive", "A ticket or email arrives and the customer is identified."],
       ["Understand", "The request is classified: order status, return, refund or complaint."],
       ["Look up", "The order is fetched and your support policies are searched."],
-      ["Decide", "A simple question gets a reply with its source. Money or goods need approval."],
+      ["Decide", "An order status reply is sent directly. Money, goods and written replies need approval."],
       ["Act or hand over", "After approval the refund is raised. Unsure cases go to a person."]]}
   },
   examples: {
@@ -327,12 +327,13 @@ const DATA = {
       ["create_draft_bill", "Create a vendor bill: a draft on sample data; in Zoho, switched off by default and may not be a draft", "Approval, unless auto-approval rules pass"]
     ]},
     {name: "Helpdesk connector", id: "helpdesk", pack: "customer_support", status: "Sample data", tools: [
-      ["get_ticket", "Read a ticket and its history", "Allowed"],
-      ["send_reply", "Reply to the customer", "Automatic for status and policy answers"],
+      ["send_status_reply", "Reply with the order status, written from order data", "Allowed"],
+      ["send_reply", "Reply to the customer in the agent's own words", "Approval"],
       ["escalate_ticket", "Hand the ticket to a person", "Allowed"]
     ]},
     {name: "Order system connector", id: "order_system", pack: "customer_support", status: "Sample data", tools: [
       ["get_order", "Fetch an order and its delivery status", "Allowed"],
+      ["check_refund_eligibility", "Check the return rules in code", "Allowed"],
       ["create_refund", "Raise a refund", "Approval"],
       ["create_replacement", "Raise a replacement order", "Approval"]
     ]},
@@ -603,6 +604,7 @@ function toRuns(records){
       if (["create_draft_bill","draft_vendor_dispute_email"].includes(detail.tool)) run.acted = true;
     }
     if (kind === "retrieval") run.steps.push("search");
+    if (kind === "tool_call" && detail.tool === "escalate_ticket") run.escalated = true;
     if (kind === "auto_approved") run.auto = true;
     if (kind === "approval_requested"){
       run.status = "Waiting for approval";
@@ -613,7 +615,7 @@ function toRuns(records){
     if (kind === "approval_decision"){ run.decision = detail.approve ? "Approved" : "Rejected"; run.status = run.decision; }
     if (kind === "response"){
       // A mismatch that led to no bill or email still needs a person.
-      run.status = run.decision || (run.auto ? "Auto-approved" : run.mismatch && !run.acted ? "Needs manual review" : "Completed");
+      run.status = run.decision || (run.auto ? "Auto-approved" : run.mismatch && !run.acted ? "Needs manual review" : run.escalated ? "Handed to a person" : "Completed");
       run.reply = clean(detail.text) || run.reply;
     }
     if (kind === "iteration_limit") run.status = "Needs manual review";
@@ -660,10 +662,21 @@ function drawActivity(metrics, runs, source){
 
 let loaded = {records: SAMPLE, source: "SAMPLE DATA from an offline test run with fictional vendors. It is not from your account."};
 
+// An agent's records are the sessions whose request named it. Records with no name are the AP agent's.
+function ofPack(records){
+  const owner = new Map();
+  for (const item of records.map(r => Object.fromEntries(Object.entries(r).map(([k,v]) => [k, plain(v)])))){
+    if (item.kind !== "inbound") continue;
+    try { owner.set(String(item.pk), JSON.parse(item.detail).event.use_case_id); } catch {}
+  }
+  return records.filter(r => (owner.get(String(plain(r.pk))) || "ap_reconciliation") === pack);
+}
+let live = false;
+
 function showPack(){
   const support = pack === "customer_support";
   $("upload").hidden = support;
-  if (!support) return showActivity(loaded.records, loaded.source);
+  if (!support || live) return showActivity(ofPack(loaded.records), loaded.source);
   drawActivity(DATA.support.metrics, DATA.support.runs.map(([at, id, status, ai, steps]) => [at, id, status, "—", ai, steps]), "SAMPLE DATA with fictional customers. It is not from your account.");
   drawApprovals(["Session","Requested (UTC)","Decision","Proposed action"], DATA.support.approvals);
 }
@@ -739,16 +752,17 @@ async function refresh(){
     const response = await fetch("/api/state");
     if (!response.ok) return;
     const data = await response.json();
+    live = true;
     loaded = {records: data.records, source: "Live from your AWS account."};
     showPack();
-    $("pending").hidden = pack === "customer_support";
-    if (!busy) drawPending(data.pending);
+    $("pending").hidden = false;
+    if (!busy) drawPending(data.pending.filter(card => card.use_case_id === pack));
   } catch {}
 }
 if (location.protocol.startsWith("http")){
   refresh();
   setInterval(refresh, 15000);
-  packListeners.push(() => { if (pack === "customer_support") $("pending").hidden = true; else refresh(); });
+  packListeners.push(() => { $("pending").hidden = true; refresh(); }); // never show the other agent's buttons
 }
 </script>
 </body>

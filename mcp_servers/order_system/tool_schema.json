@@ -1,0 +1,114 @@
+[
+  {
+    "name": "get_order",
+    "description": "Fetch this customer's order and its delivery status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "order_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "order_id"
+      ]
+    }
+  },
+  {
+    "name": "check_refund_eligibility",
+    "description": "Check whether an order can be refunded or replaced.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "order_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "order_id"
+      ]
+    }
+  },
+  {
+    "name": "create_refund",
+    "description": "Raise a refund for a delivered order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "order_id": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "order_id",
+        "amount",
+        "reason"
+      ]
+    }
+  },
+  {
+    "name": "create_replacement",
+    "description": "Raise a replacement order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "order_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "order_id",
+        "reason"
+      ]
+    }
+  }
+]

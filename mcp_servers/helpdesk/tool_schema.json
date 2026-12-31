@@ -1,0 +1,92 @@
+[
+  {
+    "name": "send_status_reply",
+    "description": "Reply with the order status. The platform writes the text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "ticket_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "order_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "ticket_id",
+        "order_id"
+      ]
+    }
+  },
+  {
+    "name": "send_reply",
+    "description": "Reply to the customer in your own words.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "ticket_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "ticket_id",
+        "body"
+      ]
+    }
+  },
+  {
+    "name": "escalate_ticket",
+    "description": "Hand the ticket to a person.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "customer_email": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "ticket_id": {
+          "type": "string",
+          "description": "Set by the platform"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "customer_email",
+        "ticket_id",
+        "reason"
+      ]
+    }
+  }
+]

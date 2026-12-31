@@ -330,3 +330,42 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   Removed the "Built" badges from the agent cards on
   Overview. Behaviour is unchanged.
 - Consequences: A page change only; no image rebuild or apply.
+
+## ADR-037: Record the email ingestion design
+- Date: 2026-12-30
+- Status: Proposed (not built)
+- Context: The owner wants invoices, rate cards and SOPs ingested from email later.
+- Change: Added `docs/future-features.md` with the design: SES in the client account, settings in tfvars,
+  and approval before documents are ingested. No code change.
+- Consequences: Nothing receives email yet.
+
+## ADR-038: Customer support pack on sample data
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The dashboard showed a support agent that had no code (ADR-023).
+- Change: Added `packs/customer_support/`, the `helpdesk` and `order_system` connectors,
+  `scripts/demo_support.py` and tests. The engine now sets `customer_email` on tools that declare it, from
+  the request's sender, so the model cannot choose another customer. Order status replies are written by
+  code and sent without approval; other replies, refunds and replacements need approval. `variables.tf`
+  allows the two new servers. Updated the support wording in `ui/index.html`.
+- Consequences: Sample data only; nothing is sent or paid. The pack is not enabled in any deployment. The
+  dashboard's support records are still sample data. The sender address is trusted, so email intake must
+  verify it. Deploying needs both images rebuilt.
+
+## ADR-039: Support agent document
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner found the support flow and the chat behaviour unclear.
+- Change: Added `docs/support.md` (what is automated, the flow, how follow-up messages work, what chat would
+  need) and linked it from `docs/architecture.md`. No code change.
+- Consequences: Update it as the dashboard, ticket intake and real connectors are built.
+
+## ADR-040: Support tickets from a local folder
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner wants the support agent run like the AP agent, with email ingestion later.
+- Change: Added `scripts/process_support_inbox.py`, `scripts/load_support_policies.sh` (reuses
+  `load_rate_cards.sh`, which now takes `DOMAIN`), sample tickets and section 7 of `docs/deploy-aws.md`. The
+  message is now the ticket: the engine sets `ticket_id` from the session, and `get_ticket` is removed. The
+  dashboard shows each agent's own records and pending approvals. Updates ADR-038.
+- Consequences: Not run against AWS. The sender in a ticket file is trusted. Orders are still sample data.
