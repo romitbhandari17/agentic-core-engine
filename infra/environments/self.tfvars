@@ -22,14 +22,20 @@ email_ingest_enabled  = true
 
 email_domain        = "agentos.appicenter.in"
 email_rule_set_name = "customer-reconcilition-automation-dev"
+# email_addresses = {
+#   invoices = "agentos-appicenter-9610d054@agentos.appicenter.in"
+#   support  = "agentos-appicenter-9610d054@agentos.appicenter.in"
+# }
+
 email_addresses = {
-  invoices = "agentos-appicenter-9610d054@agentos.appicenter.in"
-  support  = "agentos-appicenter-9610d054@agentos.appicenter.in"
+  invoices = "recon-ingest-appicenter-e6d57f@ingest.appicenter.in"
+  support  = "recon-ingest-appicenter-e6d57f@ingest.appicenter.in"
 }
 
 # Allowed subjects: these go to invoices, everything else to support
 email_subject_filters = {
   invoices = ["invoice", "bill"]
+  support  = ["support", "order"]
 }
 
 # Optional: words that decide the document type

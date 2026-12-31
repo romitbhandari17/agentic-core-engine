@@ -344,7 +344,7 @@ copy of it. This app gets a second copy.
 ```
 info@appicenter.in ──► Hostinger inbox
                    ├──► recon-ingest-appicenter-e6d57f@ingest.appicenter.in   ──► other app
-                   └──► intake-appicenter-9610d054@ap.appicenter.in           ──► this app
+                   └──► agentos-appicenter-9610d054@agentos.appicenter.in           ──► this app
 ```
 
 People write only to `info@appicenter.in`. The other two addresses are not mailboxes, and mail sent to them
@@ -358,8 +358,8 @@ forwarder match. The random ending makes it harder to guess; it is not a passwor
 | `@` | MX | `mx1.hostinger.com` | 5 | The inbox |
 | `@` | MX | `mx2.hostinger.com` | 10 | The inbox, backup |
 | `ingest` | MX | `inbound-smtp.us-east-1.amazonaws.com` | 10 | Other app, leave as it is |
-| `ap` | MX | `inbound-smtp.us-east-1.amazonaws.com` | 10 | This app |
-| `_amazonses.ap` | TXT | token from our Terraform output | | This app |
+| `agentos` | MX | `inbound-smtp.us-east-1.amazonaws.com` | 10 | This app |
+| `_amazonses.agentos` | TXT | token from our Terraform output | | This app |
 
 There must be **no Amazon MX record on `@`**. On 2026-12-31 there was one, and the Hostinger records were
 missing. Fix that first. Also check Hostinger's **Emails → DNS settings** for missing SPF or DKIM records.
@@ -368,12 +368,12 @@ missing. Fix that first. Also check Hostinger's **Emails → DNS settings** for 
 
 ```hcl
 email_ingest_enabled = true
-email_domain         = "ap.appicenter.in"
+email_domain         = "agentos.appicenter.in"
 email_rule_set_name  = "customer-reconcilition-automation-dev" # the other app's; spelled this way
 
 email_addresses = {
-  invoices = "intake-appicenter-9610d054@ap.appicenter.in"
-  support  = "intake-appicenter-9610d054@ap.appicenter.in"
+  invoices = "agentos-appicenter-9610d054@agentos.appicenter.in"
+  support  = "agentos-appicenter-9610d054@agentos.appicenter.in"
 }
 
 email_subject_filters = {
@@ -389,12 +389,12 @@ it. Switch its rule set on again after applying (section 3).
 
 ### 11.3 Hostinger forwarder
 
-Keep the other app's forwarder. Add a second one, after the `ap` records and the apply:
+Keep the other app's forwarder. Add a second one, after the `agentos` records and the apply:
 
 | Field | Value |
 |---|---|
 | Forward from | `info@appicenter.in` |
-| Forward to | `intake-appicenter-9610d054@ap.appicenter.in` |
+| Forward to | `agentos-appicenter-9610d054@agentos.appicenter.in` |
 | Save copies of forwarded emails | On |
 
 Whether Hostinger allows two forwarders on one mailbox is not yet confirmed. Its verification link arrives

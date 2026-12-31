@@ -426,3 +426,11 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
 - Change: Added section 11 to `docs/email-setup.md` (DNS, tfvars, second forwarder, behaviour) and warnings
   on the subdomain and the active rule set. No code or infrastructure change.
 - Consequences: Not yet applied or tested. `self.tfvars` still needs the changes in section 11.2.
+
+## ADR-047: Use agentos.appicenter.in for email intake
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner chose `agentos` as the intake subdomain.
+- Change: Section 11 of `docs/email-setup.md` uses `agentos.appicenter.in` instead of `ap.appicenter.in`.
+  Updates ADR-046. No code change.
+- Consequences: `self.tfvars`, the DNS records and the forwarder must use the same subdomain.
