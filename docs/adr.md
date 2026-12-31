@@ -410,3 +410,19 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   with an unknown character set crashed the router before it was recorded. Any email that cannot be read is
   now held.
 - Consequences: Offline only. `tests/` is no longer in `.gitignore`, so the tests can be committed.
+
+## ADR-045: Fuller email setup guide
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner wants more detail, especially DNS setup at the client.
+- Change: Rewrote `docs/email-setup.md`: client checklist, DNS by provider with checks, Microsoft 365 and
+  Google forwarding, test plan, troubleshooting and switching off. No code change.
+- Consequences: Provider menu paths are not verified on a live account. Confirm them at the first client.
+
+## ADR-046: Record the appicenter.in email setup
+- Date: 2026-12-31
+- Status: Proposed
+- Context: The owner's domain already feeds another app, and its MX record had been pointed at SES.
+- Change: Added section 11 to `docs/email-setup.md` (DNS, tfvars, second forwarder, behaviour) and warnings
+  on the subdomain and the active rule set. No code or infrastructure change.
+- Consequences: Not yet applied or tested. `self.tfvars` still needs the changes in section 11.2.

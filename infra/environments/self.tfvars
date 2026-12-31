@@ -19,11 +19,12 @@ primary_model_id    = "amazon.nova-lite-v1:0" # fallback reasoning
 extraction_model_id = "amazon.nova-lite-v1:0" # reads invoices the rules cannot
 
 email_ingest_enabled  = true
-email_domain          = "appicenter.in"
 
+email_domain        = "agentos.appicenter.in"
+email_rule_set_name = "customer-reconcilition-automation-dev"
 email_addresses = {
-  invoices = "info@appicenter.in"
-  support  = "info@appicenter.in"
+  invoices = "agentos-appicenter-9610d054@agentos.appicenter.in"
+  support  = "agentos-appicenter-9610d054@agentos.appicenter.in"
 }
 
 # Allowed subjects: these go to invoices, everything else to support
