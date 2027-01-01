@@ -462,3 +462,17 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
   `ce:GetCostAndUsage`. The Costs tab explains when billing is not shared. Extends ADR-030 and ADR-048.
 - Consequences: With the default, the operator sees the whole account's costs. Existing stacks must be
   updated. Enabling billed costs is an optional step after onboarding.
+
+## ADR-051: Show costs before AWS credits
+- Date: 2027-01-01
+- Status: Proposed
+- Context: Credits offset all usage, so the Costs tab would have shown about zero.
+- Change: `scripts/dashboard.py` leaves out credits and refunds. Extends ADR-049.
+- Consequences: The figures are usage cost, which can be more than the amount charged.
+
+## ADR-052: Explain how the agents use AI
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner wants to know what each agent does with code and what with AI.
+- Change: Added `docs/how-agents-work.md`. No code change.
+- Consequences: It records that customer support has no rules and uses the model for every step.

@@ -85,8 +85,11 @@ def costs() -> dict[str, Any]:
     client = boto3.client("ce", region_name="us-east-1")
     # Terraform tags every resource with Client; the tag must be activated for billing.
     tagged = {"Tags": {"Key": "Client", "Values": [aws_stack.TENANT]}}
-    data = {"client": aws_stack.TENANT, "platform": _by_service(client, {**request, "Filter": tagged}),
-            "account": _by_service(client, dict(request))}
+    # Show what was used: credits would otherwise cancel it out to zero.
+    usage = {"Not": {"Dimensions": {"Key": "RECORD_TYPE", "Values": ["Credit", "Refund"]}}}
+    data = {"client": aws_stack.TENANT,
+            "platform": _by_service(client, {**request, "Filter": {"And": [tagged, usage]}}),
+            "account": _by_service(client, {**request, "Filter": usage})}
     COST_CACHE.update(at=time.time(), data=data)
     return data
 
