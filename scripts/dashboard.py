@@ -5,9 +5,11 @@ Listens on this computer only and acts with your AWS login, so whoever can use t
 
 import json
 import time
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -66,6 +68,44 @@ def release(message_id: str, approve: bool, kind: str | None) -> dict[str, Any]:
     return {"status": "Sent. The list updates when it has been processed."}
 
 
+COST_CACHE: dict[str, Any] = {}
+
+
+# Billed cost by service, last month and this month. Each Cost Explorer request costs $0.01, so cache it.
+def costs() -> dict[str, Any]:
+    if COST_CACHE and time.time() - COST_CACHE["at"] < 6 * 3600:
+        return COST_CACHE["data"]
+    today = date.today()
+    start = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    request: dict[str, Any] = {
+        "TimePeriod": {"Start": start.isoformat(), "End": (today + timedelta(days=1)).isoformat()},
+        "Granularity": "MONTHLY", "Metrics": ["UnblendedCost"],
+        "GroupBy": [{"Type": "DIMENSION", "Key": "SERVICE"}],
+    }
+    client = boto3.client("ce", region_name="us-east-1")
+    # Terraform tags every resource with Client; the tag must be activated for billing.
+    tagged = {"Tags": {"Key": "Client", "Values": [aws_stack.TENANT]}}
+    data = {"client": aws_stack.TENANT, "platform": _by_service(client, {**request, "Filter": tagged}),
+            "account": _by_service(client, dict(request))}
+    COST_CACHE.update(at=time.time(), data=data)
+    return data
+
+
+def _by_service(client: Any, request: dict[str, Any]) -> list[dict[str, Any]]:
+    months: dict[str, dict[str, float]] = {}
+    while True:
+        page = client.get_cost_and_usage(**request)
+        for period in page["ResultsByTime"]:
+            services = months.setdefault(period["TimePeriod"]["Start"][:7], {})
+            for group in period["Groups"]:
+                name = group["Keys"][0]
+                services[name] = services.get(name, 0) + float(group["Metrics"]["UnblendedCost"]["Amount"])
+        if not page.get("NextPageToken"):
+            break
+        request["NextPageToken"] = page["NextPageToken"]
+    return [{"month": month, "services": services} for month, services in sorted(months.items())]
+
+
 def state() -> dict[str, Any]:
     pending = [json.loads(item["card"]) for item in scan("approvals")
                if item["status"] == "PENDING" and int(item["expires_at"]) > time.time()]
@@ -103,10 +143,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(403, {"error": "forbidden"})
         if self.path == "/":
             return self._reply(200, (aws_stack.ROOT / "ui" / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if self.path != "/api/state":
+        route = {"/api/state": state, "/api/costs": costs}.get(self.path)
+        if not route:
             return self._json(404, {})
         try:
-            self._json(200, state())
+            self._json(200, route())
         except Exception as error:
             self._json(502, {"error": str(error)})
 

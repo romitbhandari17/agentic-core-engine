@@ -21,6 +21,16 @@ Parameters:
       e.g. arn:aws:iam::123456789012:user/jane
     AllowedPattern: 'arn:aws:iam::[0-9]{12}:(user|role)/.+'
     ConstraintDescription: Enter an IAM user or role ARN, not an assumed-role (sts) or root ARN.
+  AllowCostAccess:
+    Type: String
+    Default: 'yes'
+    AllowedValues: ['yes', 'no']
+    Description: >
+      Let the operator role read billed costs. It is read only, but covers this WHOLE AWS account.
+      With 'no', the dashboard shows estimates instead.
+
+Conditions:
+  CostAccessAllowed: !Equals [!Ref AllowCostAccess, 'yes']
 
 Resources:
   # 1. Registers Terraform Enterprise as a trusted OIDC Identity Provider in AWS
@@ -343,6 +353,15 @@ Resources:
                   - logs:DescribeLogGroups
                   - cloudtrail:LookupEvents
                 Resource: '*'
+
+              # Costs tab. AWS cannot limit this by tag.
+              - !If
+                - CostAccessAllowed
+                - Sid: ReadCosts
+                  Effect: Allow
+                  Action: ce:GetCostAndUsage
+                  Resource: '*'
+                - !Ref AWS::NoValue
 
               - Sid: InspectFunctions
                 Effect: Allow

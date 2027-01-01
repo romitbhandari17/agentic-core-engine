@@ -434,3 +434,31 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
 - Change: Section 11 of `docs/email-setup.md` uses `agentos.appicenter.in` instead of `ap.appicenter.in`.
   Updates ADR-046. No code change.
 - Consequences: `self.tfvars`, the DNS records and the forwarder must use the same subdomain.
+
+## ADR-048: Actual AWS spend on the Costs tab
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner wants real costs by service, not only estimates.
+- Change: `scripts/dashboard.py` serves `/api/costs` from Cost Explorer, cached for six hours. The Costs tab
+  shows last month and this month by service.
+- Consequences: Covers the whole account and is not split by agent. The AWS identity needs
+  `ce:GetCostAndUsage`. Each fetch costs $0.01.
+
+## ADR-049: Costs for this platform and its AI models
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner wants cost per AWS service for this platform, and for the primary and extraction models.
+- Change: The engine records model and token counts with each model call. The Costs tab prices them by agent
+  and model, and shows services tagged `Client`, or the whole account until that tag is active. Extends
+  ADR-048.
+- Consequences: Token counts need a new agent image. Earlier calls have none. The email router's model calls
+  are not counted.
+
+## ADR-050: Optional cost access for the operator role
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner wants billed costs on the dashboard, and estimates where a client does not agree.
+- Change: `bootstrap-tfe-role.yml` has `AllowCostAccess` (default `yes`), which grants the operator role
+  `ce:GetCostAndUsage`. The Costs tab explains when billing is not shared. Extends ADR-030 and ADR-048.
+- Consequences: With the default, the operator sees the whole account's costs. Existing stacks must be
+  updated. Enabling billed costs is an optional step after onboarding.

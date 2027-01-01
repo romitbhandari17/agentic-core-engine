@@ -2,7 +2,7 @@
 
 1. Deploy `bootstrap-tfe-role.yml` as a CloudFormation stack **in the region you will deploy to**, with
    `TFEOrganization`, `ClientName` and `OperatorPrincipalArn` (who may use the operator role from a
-   laptop). Copy the `DeployRoleArn` and `OperatorRoleArn` outputs.
+   laptop). Set `AllowCostAccess` to `no` to keep billing private. Copy the `DeployRoleArn` and `OperatorRoleArn` outputs.
 2. Create a workspace named exactly `agent-os-<ClientName>` (the role trusts only that name),
    with Working Directory `infra`. Connect it to Git so the whole repository is uploaded:
    the stack reads files from `core/` and `mcp_servers/`.

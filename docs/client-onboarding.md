@@ -20,6 +20,8 @@ Attach `infra/bootstrap/bootstrap-tfe-role.yml`.
 >    - `TFEOrganization`: `<our HCP Terraform organization>`
 >    - `ClientName`: `acme`
 >    - `OperatorPrincipalArn`: `arn:aws:iam::968239734180:user/romit`
+>    - `AllowCostAccess`: `yes` lets us see the costs of your **whole AWS account** (read only); choose
+>      `no` if you prefer, and the dashboard shows estimates
 > 3. In **Bedrock**, check that Amazon Nova Lite and Titan Text Embeddings V2 are available.
 > 4. Send us:
 >    - `DeployRoleArn` and `OperatorRoleArn` (stack **Outputs** tab)
@@ -151,6 +153,15 @@ Their approvers cannot use your dashboard.
 4. Push, run `scripts/build_and_push.sh`, update both image variables and apply.
 5. The client sets their Slack app's Interactivity URL to the value of
    `terraform -chdir=infra output -raw slack_interactions_url`.
+
+## Billed costs on the dashboard (optional)
+
+Not needed to deploy or run. Without it, the Costs tab shows estimates and measured AI model cost. Needs
+`AllowCostAccess = yes` in their stack. Their administrator, once:
+
+1. In **Billing and Cost Management**, opens **Cost Explorer**.
+2. Under **Cost allocation tags**, selects `Client` and clicks **Activate**. Only needed if their account
+   runs other things too; without it the page shows the whole account's costs.
 
 ## Later changes
 

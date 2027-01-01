@@ -172,8 +172,8 @@ class Orchestrator:
             raise ValueError(f"unsupported attachment type: {suffix}")
         if not pack.extraction_prompt:
             raise ValueError("this pack does not accept attachments")
-        self._audit.record(tenant_id=tenant_id, session_id=session_id, kind="model_call", purpose="extraction")
-        response = self._bedrock.converse(
+        response = self._converse(
+            tenant_id, session_id, "extraction",
             modelId=pack.manifest.model.extraction_model_id,
             system=[{"text": pack.extraction_prompt}],
             messages=[{"role": "user", "content": [block, {"text": "Extract this document."}]}],
@@ -182,6 +182,20 @@ class Orchestrator:
         if response.get("stopReason") == "max_tokens":
             raise ValueError("extraction was truncated")
         return "".join(part.get("text", "") for part in response["output"]["message"]["content"])
+
+    # Call a model and audit its token use, which the dashboard turns into cost.
+    def _converse(self, tenant_id: str, session_id: str, purpose: str, **request: Any) -> dict[str, Any]:
+        response: dict[str, Any] = {}
+        try:
+            response = self._bedrock.converse(**request)
+            return response
+        finally:
+            usage = response.get("usage", {})
+            self._audit.record(
+                tenant_id=tenant_id, session_id=session_id, kind="model_call", purpose=purpose,
+                model=request["modelId"], input_tokens=usage.get("inputTokens"),
+                output_tokens=usage.get("outputTokens"),
+            )
 
     # Only the tools the pack allows, plus the built-in knowledge base search.
     def _tools(self, pack: Pack) -> dict[str, ToolSpec]:
@@ -285,9 +299,7 @@ class Orchestrator:
         for _ in range(manifest.model.max_iterations):
             response = pack.workflow.next_step(messages) if pack.workflow else None
             if response is None:
-                self._audit.record(tenant_id=tenant_id, session_id=session_id,
-                                   kind="model_call", purpose="reasoning")
-                response = self._bedrock.converse(messages=messages, **request)
+                response = self._converse(tenant_id, session_id, "reasoning", messages=messages, **request)
             message = response["output"]["message"]
             messages.append(message)
             text = "".join(part.get("text", "") for part in message["content"])

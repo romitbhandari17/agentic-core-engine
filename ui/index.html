@@ -221,6 +221,22 @@ These are sample files and are not loaded from your account.</p>
 </section>
 </div>
 <div role="tabpanel" id="costs" aria-labelledby="tab-costs" hidden>
+<section id="actual" hidden>
+<h2>Actual spend from your AWS bill</h2>
+<p class="mute">Billed cost by AWS service, such as Aurora, Lambda and Bedrock. AWS updates it about once a day.
+AI model calls are not tagged, so see the table below for their cost.</p>
+<button class="go" id="actual-load">Load actual costs</button>
+<p class="mute" id="actual-note" aria-live="polite"></p>
+<div class="grid" id="actual-totals"></div>
+<div class="scroll" style="margin-top:12px"><table id="actual-table" hidden><thead><tr></tr></thead><tbody></tbody></table></div>
+</section>
+<section id="ai-cost" hidden>
+<h2>AI model cost by agent</h2>
+<p class="mute">Tokens the agent recorded for each call, priced with the rates under "Rates and assumptions" below.
+Covers reasoning (primary model) and reading documents (extraction model), not the guardrail or embeddings.</p>
+<div class="scroll"><table id="ai-table"><thead><tr><th>Agent</th><th>Used for</th><th>Model</th><th>Calls</th><th>Input tokens</th><th>Output tokens</th><th>Cost (USD)</th><th>Per request</th></tr></thead><tbody></tbody></table></div>
+<p class="mute" id="ai-note"></p>
+</section>
 <section>
 <h2>Estimate your monthly cost</h2>
 <p class="mute">Covers the accounts payable agent only. Customer support has no estimate yet.</p>
@@ -745,6 +761,77 @@ $("file").addEventListener("change", async e => {
 packListeners.push(showPack);
 showPack();
 
+// Token use from the audit records, grouped by agent, purpose and model.
+function aiUsage(records){
+  const items = records.map(r => {
+    const item = Object.fromEntries(Object.entries(r).map(([k,v]) => [k, plain(v)]));
+    let detail = {};
+    try { detail = JSON.parse(item.detail || "{}"); } catch {}
+    return {...item, detail};
+  });
+  const agent = new Map();
+  for (const {pk, kind, detail} of items){
+    const id = kind === "inbound" ? detail.event?.use_case_id : detail.card?.use_case_id;
+    if (id) agent.set(pk, id);
+  }
+  const groups = new Map();
+  let untracked = 0;
+  for (const {pk, kind, detail} of items){
+    if (kind !== "model_call") continue;
+    if (detail.input_tokens == null){ untracked++; continue; }
+    const key = [agent.get(pk) || "unknown", detail.purpose, detail.model].join("|");
+    const g = groups.get(key) || {agent:agent.get(pk) || "unknown", purpose:detail.purpose, model:detail.model, calls:0, input:0, output:0, requests:new Set()};
+    g.calls++; g.input += detail.input_tokens; g.output += detail.output_tokens || 0; g.requests.add(pk);
+    groups.set(key, g);
+  }
+  return {groups:[...groups.values()], untracked};
+}
+function drawAiCost(records){
+  const {groups, untracked} = aiUsage(records);
+  const rate = id => Math.max(0, +$("r_" + id).value || 0);
+  rows($("ai-table").tBodies[0], groups.map(g => {
+    const [input, output] = g.purpose === "extraction" ? ["novaIn", "novaOut"] : ["inRate", "outRate"];
+    const cost = (g.input * rate(input) + g.output * rate(output)) / 1e6;
+    return [DATA.packs.find(p => p.id === g.agent)?.name || g.agent, g.purpose, g.model, g.calls,
+            g.input.toLocaleString("en-US"), g.output.toLocaleString("en-US"), money(cost, 4), money(cost / g.requests.size, 4)];
+  }));
+  $("ai-note").textContent = (groups.length ? "All recorded requests to date." : "No token counts recorded yet.")
+    + (untracked ? ` ${untracked} earlier calls have no token counts and are not included.` : "");
+}
+
+function drawCosts({platform, account, client}){
+  const tagged = platform.some(m => Object.values(m.services).some(v => v >= 0.005));
+  const months = tagged ? platform : account;
+  const sum = m => Object.values(m.services).reduce((a, b) => a + b, 0);
+  const name = m => new Date(m.month + "-15").toLocaleString("en-US", {month:"long", year:"numeric"});
+  $("actual-totals").replaceChildren(...months.map((m, i) =>
+    tile(name(m) + (i === months.length - 1 ? " (so far)" : ""), money(sum(m), 2))));
+  const latest = months.at(-1)?.services || {}, before = months.at(-2)?.services || {};
+  const services = [...new Set(months.flatMap(m => Object.keys(m.services)))]
+    .filter(s => months.some(m => Math.abs(m.services[s] || 0) >= 0.005))
+    .sort((a, b) => (latest[b] || 0) - (latest[a] || 0) || (before[b] || 0) - (before[a] || 0));
+  const table = $("actual-table");
+  table.tHead.rows[0].replaceChildren(make("th", "AWS service"), ...months.map(m => make("th", name(m))));
+  rows(table.tBodies[0], services.map(s => [s, ...months.map(m => money(m.services[s] || 0, 2))]));
+  table.hidden = !services.length;
+  $("actual-note").textContent = !services.length ? "AWS reports no cost for these months yet."
+    : tagged ? `Resources tagged Client = ${client} only.`
+    : `Showing your WHOLE AWS account: no cost is tagged Client = ${client} yet. Activate the "Client" cost allocation tag in Billing.`;
+}
+if (location.protocol.startsWith("http")){
+  $("actual").hidden = false;
+  $("actual-load").addEventListener("click", async () => {
+    $("actual-note").textContent = "Loading...";
+    try {
+      const data = await (await fetch("/api/costs")).json();
+      if (data.error) $("actual-note").textContent = /AccessDenied/i.test(data.error)
+        ? "Billed costs are not shared with this login. The cost figures below are estimates, not your AWS bill."
+        : data.error;
+      else drawCosts(data);
+    } catch { $("actual-note").textContent = "No answer from the local server."; }
+  });
+}
+
 // Live mode: only scripts/dashboard.py answers /api/state. Opened as a file, the sample data stays.
 let busy = false, shown = "";
 function drawPending(pending){
@@ -822,6 +909,8 @@ async function refresh(){
     const data = await response.json();
     live = true;
     loaded = {records: data.records, source: "Live from your AWS account."};
+    $("ai-cost").hidden = false;
+    drawAiCost(data.records);
     showPack();
     drawMail(data.mail || []);
     $("pending").hidden = false;
