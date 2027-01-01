@@ -11,6 +11,9 @@ variable "idempotency_table" { type = object({ name = string, arn = string }) }
 variable "subnet_ids" { type = list(string) }
 variable "security_group_id" { type = string }
 variable "mock_erp" { type = bool }
+variable "email_send_from" { type = string }
+variable "email_test_recipient" { type = string }
+variable "email_reply_to" { type = string }
 variable "erp_secret_arn" { type = string }
 variable "zoho_organization_id" { type = string }
 variable "zoho_region" { type = string }
@@ -56,6 +59,22 @@ resource "aws_iam_role_policy" "server" {
   })
 }
 
+# Only the email connector may send, and only from the configured address.
+resource "aws_iam_role_policy" "send_email" {
+  for_each = var.email_send_from == "" ? toset([]) : setintersection(local.servers, ["email_comms"])
+  name     = "send-email"
+  role     = aws_iam_role.server[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = ["ses:SendEmail"]
+      Resource  = "*"
+      Condition = { StringEquals = { "ses:FromAddress" = var.email_send_from } }
+    }]
+  })
+}
+
 # Only the ERP connector may read the ERP credentials.
 resource "aws_iam_role_policy" "erp_secret" {
   for_each = setintersection(local.servers, ["erp_zoho"])
@@ -96,6 +115,11 @@ resource "aws_lambda_function" "server" {
         MOCK_ERP          = tostring(var.mock_erp)
         MOCK_EMAIL        = "true"
       },
+      each.key == "email_comms" ? {
+        EMAIL_FROM           = var.email_send_from
+        EMAIL_TEST_RECIPIENT = var.email_test_recipient
+        EMAIL_REPLY_TO       = var.email_reply_to
+      } : {},
       each.key == "erp_zoho" ? {
         ZOHO_SECRET_ARN          = var.erp_secret_arn
         ZOHO_ORGANIZATION_ID     = var.zoho_organization_id
@@ -105,7 +129,7 @@ resource "aws_lambda_function" "server" {
     )
   }
 
-  depends_on = [aws_iam_role_policy_attachment.vpc, aws_iam_role_policy.server, aws_iam_role_policy.erp_secret]
+  depends_on = [aws_iam_role_policy_attachment.vpc, aws_iam_role_policy.server, aws_iam_role_policy.erp_secret, aws_iam_role_policy.send_email]
 }
 
 resource "aws_iam_role_policy" "gateway_invoke" {

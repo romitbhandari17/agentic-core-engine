@@ -225,3 +225,21 @@ variable "email_keywords" {
     error_message = "email_keywords keys are invoice, rate_card and sop."
   }
 }
+
+variable "email_send_from" {
+  type        = string
+  default     = ""
+  description = "Sender of approved dispute emails, on a domain or address verified in SES. Empty: drafts only."
+}
+
+variable "email_test_recipient" {
+  type        = string
+  default     = ""
+  description = "If set, every outgoing email goes here instead of the vendor."
+}
+
+variable "email_reply_to" {
+  type        = string
+  default     = ""
+  description = "Where vendors' replies go, e.g. the accounts mailbox."
+}

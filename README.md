@@ -60,7 +60,7 @@ refused. In private network mode the connector needs internet egress (NAT).
 
 ## Not in Phase 1
 
-- Live email sending (mock only). Live Zoho is written but not yet run against a real account.
+- Customer support replies are not sent. Dispute emails can be (see `docs/email-setup.md`).
 - Email intake is built but not yet run in AWS; see `docs/email-setup.md`.
 - Textract / Step Functions ingestion (invoices are read directly by the extraction model).
 - Teams button callbacks (Teams cards are notification only; approve through the IAM API).

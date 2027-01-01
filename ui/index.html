@@ -86,6 +86,10 @@ button.go:hover,.switch button:hover{transform:translateY(-1px);box-shadow:var(-
 #pending{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
 #pending-list>div{border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:14px;padding:4px 18px 18px;margin-top:14px;background:var(--card)}
 #pending-list>div pre{margin-top:14px}
+.card-title{font-size:17px;margin:14px 0 10px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 18px;margin:0 0 6px;padding:12px 14px;background:var(--soft);border-radius:10px}
+.facts dt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 button.approve,button.reject{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;padding:8px 22px;margin-right:10px;border:1px solid;transition:filter .12s,transform .12s}
 button.approve{background:#087f1d;border-color:#087f1d;color:#fff}
 button.reject{background:transparent;border-color:var(--bad);color:var(--bad)}
@@ -584,6 +588,7 @@ const ACTIONS = {
 };
 // What happened, from the result of each support tool.
 function outcome(tool, args, out){
+  if (tool === "draft_vendor_dispute_email") return "";
   if (out.error) return ACTIONS[tool] || tool === "send_status_reply" ? `Could not be done: ${out.error}` : "";
   if (tool === "send_status_reply" || tool === "send_reply") return `Reply (recorded, not sent): "${out.reply}"`;
   if (tool === "create_refund") return `Refund of ${amount(out.amount)} recorded for order ${out.order_id}. No money moved.`;
@@ -612,6 +617,9 @@ const issuePoint = ({type, ...fields}) => "- " + [String(type).replaceAll("_", "
   Object.entries(fields).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).join(": ");
 const listed = text => String(text || "").split("\n").map(l => l.trim()).filter(l => /^([-*•]|\d+[.)])\s/.test(l));
 function summarise(run){
+  return [findings(run), run.email].filter(Boolean).join("\n");
+}
+function findings(run){
   const asked = run.actions.filter(a => ACTIONS[a.tool_name]).map(a => ACTIONS[a.tool_name](a.arguments || {}));
   const waiting = run.status === "Waiting for approval" ? asked.map(text => "Needs your approval: " + text)
     : run.status === "Rejected" ? asked.map(text => "Rejected: " + text) : [];
@@ -642,6 +650,8 @@ function toRuns(records){
       run.steps.push(detail.tool);
       if (detail.output && detail.output.error) run.errors++;
       const line = outcome(detail.tool, detail.arguments || {}, detail.output || {});
+      if (detail.tool === "draft_vendor_dispute_email") run.email = detail.output?.error ? `Email not sent: ${detail.output.error}`
+        : detail.output?.status === "sent" ? `Dispute email sent to ${detail.output.sent_to}` : "Dispute email saved as a draft, not sent";
       if (line) run.done.push(line);
       if (detail.arguments?.invoice_number) run.invoice = String(detail.arguments.invoice_number);
       if (detail.tool === "match_invoice" && detail.output?.clean_match === false){
@@ -834,15 +844,61 @@ if (location.protocol.startsWith("http")){
 
 // Live mode: only scripts/dashboard.py answers /api/state. Opened as a file, the sample data stays.
 let busy = false, shown = "";
-function drawPending(pending){
+// What an approver needs to know about a card: a title and facts, from the card and its audit records.
+const KINDS = {create_draft_bill:"Create bill", draft_vendor_dispute_email:"Send dispute email",
+  create_refund:"Refund", create_replacement:"Replacement order", send_reply:"Reply to customer"};
+const when = value => new Date(value).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"});
+function cardInfo(card, records){
+  const facts = {}, found = {issues:[]};
+  let requested;
+  for (const r of [...records].sort((a,b) => String(plain(a.sk)).localeCompare(String(plain(b.sk))))){
+    if (String(plain(r.pk)) !== `${card.tenant_id}#${card.session_id}`) continue;
+    let d = {};
+    try { d = JSON.parse(plain(r.detail) || "{}"); } catch {}
+    const kind = plain(r.kind);
+    if (kind === "tool_call"){
+      Object.assign(found, d.arguments || {});
+      if (d.tool === "get_vendor" && d.output?.name) found.vendor = d.output.name;
+      if (d.tool === "match_invoice") found.issues = (d.output?.discrepancies || []).map(issuePoint);
+    }
+    if (kind === "approval_requested" && d.card?.approval_id === card.approval_id) requested = String(plain(r.sk)).split("#")[0];
+  }
+  for (const a of card.actions) Object.assign(found, a.arguments || {});
+  const what = card.actions.map(a => KINDS[a.tool_name] || a.tool_name).join(" + ");
+  const ref = found.invoice_number ? `Invoice ${found.invoice_number}` : found.ticket_id ? `Ticket ${found.ticket_id}`
+    : found.order_id ? `Order ${found.order_id}` : "";
+  const amount = found.total_amount ?? found.amount;
+  facts["Agent"] = DATA.packs.find(p => p.id === card.use_case_id)?.name || card.use_case_id;
+  if (found.vendor) facts["Vendor"] = found.vendor;
+  if (found.customer_email) facts["Customer"] = found.customer_email;
+  if (found.po_number) facts["Purchase order"] = found.po_number;
+  if (found.order_id) facts["Order"] = found.order_id;
+  if (amount != null) facts[found.total_amount != null ? "Invoice total" : "Amount"] =
+    Number(amount).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+  if (requested) facts["Requested"] = when(requested);
+  facts["Expires"] = when(card.expires_at);
+  facts["Requested by"] = String(card.requested_by || "").split("/").pop();
+  return {title:[what, ref].filter(Boolean).join(" · "), facts, issues:found.issues};
+}
+
+function drawPending(pending, records){
   const key = pending.map(c => c.approval_id).join();
   if (key === shown) return; // keep the buttons steady while nothing changes
   shown = key;
   $("pending-list").replaceChildren(...pending.map(card => {
-    const box = make("div"), note = noteOf(card);
+    const box = make("div"), note = noteOf(card), info = cardInfo(card, records);
+    box.append(make("h3", info.title, "card-title"));
+    const facts = box.appendChild(make("dl", undefined, "facts"));
+    for (const [label, value] of Object.entries(info.facts)){
+      const pair = facts.appendChild(make("div"));
+      pair.append(make("dt", label), make("dd", value));
+    }
+    if (info.issues.length) box.append(make("p", "Findings\n" + info.issues.join("\n"), "summary"));
     // The dispute email already lists the reasons, so the note would repeat them.
     if (note && !card.actions.some(a => a.tool_name === "draft_vendor_dispute_email")) box.append(make("p", note, "summary"));
     box.append(make("pre", card.actions.map(describe).join("\n\n")));
+    if (card.actions.some(a => a.tool_name === "draft_vendor_dispute_email"))
+      box.append(make("p", "Approving sends this email if sending is switched on; otherwise it is only saved as a draft.", "mute"));
     for (const [label, approve] of [["Approve", true], ["Reject", false]]){
       const button = box.appendChild(make("button", label, approve ? "approve" : "reject"));
       button.addEventListener("click", () => decide(card.approval_id, approve));
@@ -914,7 +970,7 @@ async function refresh(){
     showPack();
     drawMail(data.mail || []);
     $("pending").hidden = false;
-    if (!busy) drawPending(data.pending.filter(card => card.use_case_id === pack));
+    if (!busy) drawPending(data.pending.filter(card => card.use_case_id === pack), data.records);
   } catch {}
 }
 if (location.protocol.startsWith("http")){

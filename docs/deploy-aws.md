@@ -3,7 +3,7 @@
 This is for your own account. For a client's account, see [client-onboarding.md](client-onboarding.md).
 
 HCP Terraform (TFE) deploys from GitHub. Invoices come from a local folder, approvals happen on a
-local dashboard, bills go to Zoho, and the database pauses when idle. Email intake and sending dispute emails are later phases.
+local dashboard, bills go to Zoho, and the database pauses when idle. Email intake and sending dispute emails are optional: see [email-setup.md](email-setup.md).
 
 Run every command from the repository root unless a step says otherwise.
 
@@ -229,7 +229,7 @@ scripts.process_inbox
 |---|---|
 | BF/24-25/101, 7,280 | Bill created in Zoho without approval |
 | BF/24-25/102, 14,460 | Waits on the dashboard; approve to create the bill |
-| DP-778, 27,050 | Price and short receipt; approve to draft the dispute email (not sent) |
+| DP-778, 27,050 | Price and short receipt; approve the dispute email (sent only if `email_send_from` is set) |
 
 Put your own PDFs or images in `../inbox2` to have the AI model read them. `--watch` keeps checking the
 folder. `--rerun` processes a file again.

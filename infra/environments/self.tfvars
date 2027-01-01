@@ -8,7 +8,7 @@ mock_erp            = false
 
 # Live Zoho: set mock_erp = false, fill these in, then put the keys in the erp secret.
 zoho_organization_id     = "60102862591"
-zoho_region              = "in"  # in, com, eu, com.au or jp
+zoho_region              = "in" # in, com, eu, com.au or jp
 zoho_allow_bill_creation = true # true creates real bills in Zoho Books
 
 deletion_protection = false # also lets "terraform destroy" remove files, images and secrets
@@ -18,7 +18,7 @@ aurora_min_capacity = 0     # database pauses after 10 idle minutes
 primary_model_id    = "amazon.nova-lite-v1:0" # fallback reasoning
 extraction_model_id = "amazon.nova-lite-v1:0" # reads invoices the rules cannot
 
-email_ingest_enabled  = true
+email_ingest_enabled = true
 
 email_domain        = "agentos.appicenter.in"
 email_rule_set_name = "customer-reconcilition-automation-dev"
@@ -46,3 +46,10 @@ email_keywords = {
 }
 
 email_allowed_senders = { invoices = ["romitbhandari17@gmail.com"] }
+
+# Approved dispute emails are sent from this address. While the test recipient is set, vendors get nothing.
+email_send_from      = "accounts@agentos.appicenter.in"
+# email_test_recipient = "romitbhandari17@gmail.com"
+
+email_reply_to = "info@appicenter.in"
+

@@ -90,8 +90,8 @@ The conditional write lets only one decision win. The approver can instead call 
 
 - **Clean match:** `create_draft_bill`. Automatic if it equals the match result, total is at most 10,000
   and price variance at most 1%; otherwise approval is required.
-- **Discrepancy:** `get_vendor`, then `draft_vendor_dispute_email` (needs approval). The email is only
-  drafted: `send_approved_email` exists but is not in the pack's allow-list, so the agent cannot send it.
+- **Discrepancy:** `get_vendor`, then `draft_vendor_dispute_email` (needs approval). Once approved, it is sent
+  through SES if `email_send_from` is set, and otherwise only saved as a draft.
 
 ## 3. Changes by module and folder
 
@@ -139,7 +139,7 @@ Gateway Lambda, and direct local calls. `common/idempotency.py` gives write-once
 | Server | Tools | Notes |
 |---|---|---|
 | `erp_zoho` | `get_purchase_order`, `get_goods_receipt`, `get_vendor`, `match_invoice`, `create_draft_bill` | Mock only, from `fixtures.json`. Bills are unique per tenant, vendor and invoice number |
-| `email_comms` | `draft_vendor_dispute_email`, `send_approved_email` | Mock only |
+| `email_comms` | `draft_vendor_dispute_email`, `send_approved_email` | The first sends through SES once approved, if `email_send_from` is set. The second is a mock |
 
 `match_invoice` does the 3-way match in code, not in the model. It checks vendor GSTIN, SKUs on the PO,
 unit price against the PO and supplied rate card prices, billed against ordered and received quantity,

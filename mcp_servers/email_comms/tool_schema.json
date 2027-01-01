@@ -1,7 +1,7 @@
 [
   {
     "name": "draft_vendor_dispute_email",
-    "description": "Draft a dispute email to a vendor. Does not send.",
+    "description": "Email a vendor about a disputed invoice, once a person approves. Saved as a draft if sending is off.",
     "inputSchema": {
       "type": "object",
       "properties": {

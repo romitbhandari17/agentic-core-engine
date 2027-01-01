@@ -112,6 +112,10 @@ module "mcp_runtime" {
   security_group_id = module.network.app_security_group_id
   mock_erp          = var.mock_erp
 
+  email_send_from      = var.email_send_from
+  email_test_recipient = var.email_test_recipient
+  email_reply_to       = var.email_reply_to
+
   erp_secret_arn           = aws_secretsmanager_secret.erp.arn
   zoho_organization_id     = var.zoho_organization_id
   zoho_region              = var.zoho_region

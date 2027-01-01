@@ -336,6 +336,49 @@ bucket first. Do the steps in this order, or senders get bounces.
   with `scripts/load_support_policies.sh`.
 - Invoices: PDF, PNG, JPG or text.
 
+## Sending dispute emails
+
+Approving a dispute on the dashboard sends it through SES. With `email_send_from` unset, it is only saved
+as a draft. Customer support replies are not sent.
+
+### Settings (tfvars)
+
+| Setting | Meaning |
+|---|---|
+| `email_send_from` | Sender. Its address or domain must be verified in SES |
+| `email_reply_to` | Where vendors' replies go. Leave out if the sender is a real mailbox |
+| `email_test_recipient` | While set, **every** email goes here and vendors get nothing |
+
+**Best:** one real mailbox on your own domain for both sending and replies, such as `accounts@acme.com`:
+
+```hcl
+email_send_from = "accounts@acme.com"
+```
+
+| Sender | Use it? |
+|---|---|
+| A real mailbox on your own domain | Yes. Replies arrive there |
+| An address on the receiving subdomain, such as `accounts@ap.acme.com` | Only with `email_reply_to`, as no mailbox sits behind it |
+| A Gmail or other free address | No. Likely rejected or marked as spam |
+
+### Set up
+
+1. SES console, **Identities**: verify the sending domain, with DKIM (adds DNS records). Verifying only the
+   one address by its link is enough for testing.
+   A verified **domain** covers every address on it, so addresses need no verification of their own. A
+   verified **email address** covers only that address.
+2. A new SES account can send only to verified addresses. Verify the test recipient; request **production
+   access** (SES, Account dashboard) before writing to real vendors.
+3. Add the settings, push, build both images if the code changed, and apply.
+4. Approve a dispute, then check the inbox and spam folder. Activity shows where it was sent, or why not.
+
+### Before real vendors
+
+- Production access granted, DKIM and DMARC records in place.
+- `email_test_recipient` removed.
+- Pending approvals from testing rejected: approving them would send them.
+- In `private` network mode, SES needs internet access (NAT).
+
 ## 11. Our setup: appicenter.in
 
 `info@appicenter.in` is a Hostinger mailbox. Another app (`agentic-reconciliation-workflow`) already gets a

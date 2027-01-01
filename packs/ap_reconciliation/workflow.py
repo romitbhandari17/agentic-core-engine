@@ -165,4 +165,6 @@ def next_step(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
                      {"invoice_number": number, "vendor_email": vendor["email"],
                       "subject": f"Discrepancies on invoice {number}", "body": body},
                      f"Invoice {number} from {vendor['name']} does not match:\n{listing}\nI propose a dispute email.")
-    return _say(f"Invoice {number} did not match. A dispute email was drafted, not sent.\n{listing}")
+    email = done["draft_vendor_dispute_email"]
+    result = f"sent to {email['sent_to']}" if email.get("status") == "sent" else "drafted, not sent"
+    return _say(f"Invoice {number} did not match. A dispute email was {result}.\n{listing}")

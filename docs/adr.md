@@ -476,3 +476,35 @@ Status values: **Proposed** (implemented or suggested, not yet reviewed), **Acce
 - Context: The owner wants to know what each agent does with code and what with AI.
 - Change: Added `docs/how-agents-work.md`. No code change.
 - Consequences: It records that customer support has no rules and uses the model for every step.
+
+## ADR-053: More detail on waiting approvals
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner found the waiting approval cards too basic to tell what they were deciding.
+- Change: Each card in `ui/index.html` has a title, the agent, vendor or customer, order, total, times,
+  requester and findings.
+- Consequences: A page change only; no image rebuild or apply.
+
+## ADR-054: Send approved dispute emails
+- Date: 2027-01-01
+- Status: Proposed
+- Context: Approving a dispute only saved a draft.
+- Change: With `email_send_from` set, `draft_vendor_dispute_email` sends through SES once approved.
+  `email_test_recipient` redirects all mail. `self.tfvars` sends to the owner only.
+- Consequences: Removing the tool from the approval list would let it send unattended. Support replies are
+  still not sent. In private network mode SES needs internet access. Not yet applied or sent for real.
+
+## ADR-055: Document dispute email sending
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner wants the sender and reply settings written down.
+- Change: Added a sending section to `docs/email-setup.md` and corrected outdated "not sent" statements in
+  the README and other docs.
+- Consequences: No code change.
+
+## ADR-056: Note what SES verification covers
+- Date: 2027-01-01
+- Status: Proposed
+- Context: The owner asked whether each sender address needs verifying.
+- Change: `docs/email-setup.md` says a verified domain covers all its addresses.
+- Consequences: No code change.
